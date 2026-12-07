@@ -1,8 +1,8 @@
-import { router } from "expo-router";
+import * as Notifications from "expo-notifications";
+import { router, type Href } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   BackHandler,
   FlatList,
   Pressable,
@@ -19,12 +19,17 @@ import { GroupEditor } from "@/components/list-hub/group-editor";
 import { ListCategoryTabs } from "@/components/list-hub/list-category-tabs";
 import { ListCreator } from "@/components/list-hub/list-creator";
 import { ListSearchBar } from "@/components/list-hub/list-search-bar";
+import { ActionMenu, ConfirmDialog } from "@/components/ui/dialogs";
 import { Icon } from "@/components/ui/icon";
 import { ListItem } from "@/components/ui/list-item";
 import { useWhatsAppColors } from "@/constants/whatsapp";
 import { ALL_GROUP, useLists } from "@/data/lists-store";
 
 type EditorState = { visible: boolean; group?: string };
+type ConfirmTarget =
+  { kind: "group"; group: string } | { kind: "lists"; ids: string[] };
+// Content stays set while a dialog fades out; only `open` changes on close.
+type DialogState<T> = { open: boolean; value: T };
 
 export default function Index() {
   const colors = useWhatsAppColors();
@@ -34,7 +39,34 @@ export default function Index() {
   const [editor, setEditor] = useState<EditorState>({ visible: false });
   const [creatorVisible, setCreatorVisible] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  // Long-pressed group whose menu is open, and what is waiting to be confirmed.
+  const [groupMenu, setGroupMenu] = useState<DialogState<string>>({
+    open: false,
+    value: "",
+  });
+  const [confirm, setConfirm] = useState<DialogState<ConfirmTarget>>({
+    open: false,
+    value: { kind: "lists", ids: [] },
+  });
+  const askToConfirm = (value: ConfirmTarget) =>
+    setConfirm({ open: true, value });
   const insets = useSafeAreaInsets();
+
+  // Tapping an event reminder opens its list, also when it launched the app.
+  const notificationResponse = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    if (
+      notificationResponse?.actionIdentifier !==
+      Notifications.DEFAULT_ACTION_IDENTIFIER
+    ) {
+      return;
+    }
+    const listId = notificationResponse.notification.request.content.data
+      ?.listId as string | undefined;
+    if (!listId) return;
+    Notifications.clearLastNotificationResponseAsync().catch(() => {});
+    router.push({ pathname: "/lists/[id]", params: { id: listId } });
+  }, [notificationResponse]);
 
   const selecting = selected.size > 0;
   const clearSelection = () => setSelected(new Set());
@@ -65,63 +97,13 @@ export default function Index() {
     else router.push({ pathname: "/lists/[id]", params: { id: listId } });
   };
 
-  const confirmDeleteLists = () => {
-    const ids = [...selected];
-    const count = ids.length;
-    Alert.alert(
-      count === 1 ? "Delete this list?" : `Delete ${count} lists?`,
-      "All items in " +
-        (count === 1 ? "this list" : "these lists") +
-        " will be deleted too.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: () => {
-            deleteLists(ids);
-            clearSelection();
-          },
-        },
-      ],
-    );
-  };
-
   const closeEditor = () =>
     setEditor((current) => ({ ...current, visible: false }));
 
-  const confirmDelete = (group: string) => {
-    Alert.alert(
-      `Delete "${group}"?`,
-      "The lists in this group won't be deleted. They stay in All.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: () => {
-            deleteGroup(group);
-            closeEditor();
-            if (selectedCategory === group) setSelectedCategory(ALL_GROUP);
-          },
-        },
-      ],
-    );
-  };
-
-  const showGroupActions = (group: string) => {
-    Alert.alert(group, undefined, [
-      {
-        text: "Edit group",
-        onPress: () => setEditor({ visible: true, group }),
-      },
-      {
-        text: "Delete group",
-        style: "destructive",
-        onPress: () => confirmDelete(group),
-      },
-      { text: "Cancel", style: "cancel" },
-    ]);
+  const deleteGroupNow = (group: string) => {
+    deleteGroup(group);
+    closeEditor();
+    if (selectedCategory === group) setSelectedCategory(ALL_GROUP);
   };
 
   const filteredLists = useMemo(() => {
@@ -159,7 +141,9 @@ export default function Index() {
               accessibilityRole="button"
               accessibilityLabel={`Delete ${selected.size} selected lists`}
               hitSlop={12}
-              onPress={confirmDeleteLists}
+              onPress={() =>
+                askToConfirm({ kind: "lists", ids: [...selected] })
+              }
               style={styles.iconButton}
             >
               <Icon name="delete" color={colors.headerText} />
@@ -174,7 +158,9 @@ export default function Index() {
               accessibilityRole="button"
               accessibilityLabel="Settings"
               hitSlop={12}
-              onPress={() => router.push("/settings")}
+              // settings/index.tsx is served at /settings, but this Expo Router
+              // version types it only as "/settings/index".
+              onPress={() => router.push("/settings" as Href)}
               style={styles.iconButton}
             >
               <Icon name="settings" color={colors.headerText} />
@@ -205,7 +191,9 @@ export default function Index() {
                 groups={groups}
                 selectedGroup={selectedCategory}
                 onSelect={setSelectedCategory}
-                onLongPressGroup={showGroupActions}
+                onLongPressGroup={(group) =>
+                  setGroupMenu({ open: true, value: group })
+                }
                 onAddGroup={() => setEditor({ visible: true })}
               />
             </View>
@@ -262,11 +250,57 @@ export default function Index() {
         visible={editor.visible}
         group={editor.group}
         onClose={closeEditor}
-        onDelete={confirmDelete}
+        onDelete={(group) => askToConfirm({ kind: "group", group })}
         onSaved={(name) => {
           closeEditor();
           setSelectedCategory(name);
         }}
+      />
+      <ActionMenu
+        visible={groupMenu.open}
+        title={groupMenu.value}
+        onClose={() => setGroupMenu((current) => ({ ...current, open: false }))}
+        actions={[
+          {
+            label: "Edit group",
+            icon: "edit",
+            onPress: () => setEditor({ visible: true, group: groupMenu.value }),
+          },
+          {
+            label: "Delete group",
+            icon: "delete",
+            danger: true,
+            onPress: () =>
+              askToConfirm({ kind: "group", group: groupMenu.value }),
+          },
+        ]}
+      />
+      <ConfirmDialog
+        visible={confirm.open}
+        title={
+          confirm.value.kind === "group"
+            ? `Delete "${confirm.value.group}"?`
+            : confirm.value.ids.length === 1
+              ? "Delete this list?"
+              : `Delete ${confirm.value.ids.length} lists?`
+        }
+        message={
+          confirm.value.kind === "group"
+            ? "The lists in this group won't be deleted. They stay in All."
+            : `All items in ${confirm.value.ids.length === 1 ? "this list" : "these lists"} will be deleted too.`
+        }
+        confirmLabel="Delete"
+        danger
+        onConfirm={() => {
+          const target = confirm.value;
+          if (target.kind === "group") {
+            deleteGroupNow(target.group);
+          } else {
+            deleteLists(target.ids);
+            clearSelection();
+          }
+        }}
+        onClose={() => setConfirm((current) => ({ ...current, open: false }))}
       />
     </View>
   );

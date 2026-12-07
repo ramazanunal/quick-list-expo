@@ -14,6 +14,22 @@
       },
       "oauth_client": [
         {
+          "client_id": "662063036538-2rgi870e0ci63ujkqm7r4jno2qungogh.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ramazz.quicklistexpo",
+            "certificate_hash": "5e8f16062ea3cd2c4a0d547876baa6f38cabf625"
+          }
+        },
+        {
+          "client_id": "662063036538-s7g9qggc2ip45ase2jsubh0remvert39.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ramazz.quicklistexpo",
+            "certificate_hash": "b5e4d830fa5092a39d062844262dee76fd95b0f8"
+          }
+        },
+        {
           "client_id": "662063036538-vbni88je3ofod76osfu6c0oig1tk7191.apps.googleusercontent.com",
           "client_type": 3
         }
@@ -29,6 +45,13 @@
             {
               "client_id": "662063036538-vbni88je3ofod76osfu6c0oig1tk7191.apps.googleusercontent.com",
               "client_type": 3
+            },
+            {
+              "client_id": "662063036538-6clbrclkvtp2u64ejj9ad8jol9hcfnkj.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.ramazz.quicklistexpo"
+              }
             }
           ]
         }

@@ -6,6 +6,7 @@ import {
 } from "@react-native-google-signin/google-signin";
 import {
   GoogleAuthProvider,
+  reauthenticateWithCredential,
   signInWithCredential,
   signOut as firebaseSignOut,
 } from "firebase/auth";
@@ -44,6 +45,25 @@ export async function signInWithGoogle(): Promise<boolean> {
     }
     throw error;
   }
+}
+
+/**
+ * Asks the user to pick their Google account again, to confirm it's them
+ * before a sensitive change. Resolves false if they cancelled.
+ */
+export async function reauthenticateWithGoogle(): Promise<boolean> {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Not signed in");
+  await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+  const response = await GoogleSignin.signIn();
+  if (!isSuccessResponse(response)) return false;
+  const { idToken } = response.data;
+  if (!idToken) throw new Error("Google didn't return an ID token.");
+  await reauthenticateWithCredential(
+    user,
+    GoogleAuthProvider.credential(idToken),
+  );
+  return true;
 }
 
 export async function signOut() {

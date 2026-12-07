@@ -1,0 +1,19 @@
+{
+  // Cloudflare Worker that stores Quick List attachments in R2.
+  // Deploy: npx wrangler deploy (after `npx wrangler login`).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "quick-list-files",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "r2_buckets": [
+    {
+      "binding": "BUCKET",
+      "bucket_name": "quick-list-files"
+    }
+  ],
+  "vars": {
+    // Firebase project whose sign-in tokens are accepted.
+    "FIREBASE_PROJECT_ID": "quick-list-bdde4"
+  }
+}

@@ -22,6 +22,33 @@ export type ListEntry = {
   createdAt: number;
   /** Preview of the first link in the text, once it has been fetched. */
   link?: LinkPreview;
+  /** A photo, video, voice note or file sent as this item. */
+  attachment?: Attachment;
+  /** For events: when it happens, in ms. A reminder fires at this time. */
+  remindAt?: number;
+  /** For events: true if the user turned the reminder off. */
+  noReminder?: boolean;
+};
+
+export type AttachmentKind = "image" | "video" | "audio" | "file";
+
+export type Attachment = {
+  kind: AttachmentKind;
+  /** Download URL in Firebase Storage. */
+  url: string;
+  /** Path in Firebase Storage, used to delete the file with its item. */
+  path: string;
+  name: string;
+  /** Size in bytes. */
+  size: number;
+  mimeType: string;
+  /** Pixel size of photos and videos, to lay out the bubble before loading. */
+  width?: number;
+  height?: number;
+  /** Length of voice notes and videos, in ms. */
+  durationMs?: number;
+  /** True for voice notes recorded in the app (vs. audio files picked). */
+  voice?: boolean;
 };
 
 /** Groups every new account starts with. */

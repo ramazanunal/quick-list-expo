@@ -21,7 +21,11 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.ramazz.quicklistexpo",
-      "googleServicesFile": "./google-services.json"
+      "googleServicesFile": "./google-services.json",
+      "permissions": [
+        "android.permission.READ_CALENDAR",
+        "android.permission.WRITE_CALENDAR"
+      ]
     },
     "web": {
       "output": "server",
@@ -41,7 +45,38 @@
       "expo-status-bar",
       "expo-web-browser",
       "@react-native-google-signin/google-signin",
-      "expo-localization"
+      "expo-localization",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Quick List to use your photos so you can add them to lists and choose a profile picture.",
+          "cameraPermission": "Allow Quick List to use your camera so you can take photos and videos for your lists.",
+          "microphonePermission": "Allow Quick List to use your microphone to record sound in videos."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow Quick List to use your microphone to record voice notes.",
+          "enableBackgroundPlayback": false
+        }
+      ],
+      "expo-video",
+      "@react-native-community/datetimepicker",
+      [
+        "expo-notifications",
+        {
+          "color": "#168C54"
+        }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Allow Quick List to add your events to your calendar.",
+          "writeOnlyCalendarPermission": "Allow Quick List to add your events to your calendar.",
+          "writeOnlyAccess": true
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

@@ -13,12 +13,30 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 
+import { AttachSheet, type AttachChoice } from "@/components/chat/attach-sheet";
+import { AttachmentView, MEDIA_WIDTH } from "@/components/chat/attachment-view";
+import { EventDialog, type NewEvent } from "@/components/chat/event-dialog";
 import { LinkPreviewCard } from "@/components/chat/link-preview-card";
 import { LinkifiedText } from "@/components/chat/linkified-text";
-import { Icon } from "@/components/ui/icon";
+import { MediaViewer } from "@/components/chat/media-viewer";
+import { VoiceRecorderBar } from "@/components/chat/voice-recorder";
+import { Icon, type IconName } from "@/components/ui/icon";
 import { ACCENT, useWhatsAppColors } from "@/constants/whatsapp";
-import { useListItems, useLists } from "@/data/lists-store";
-import type { ListEntry } from "@/data/todo-lists";
+import {
+  itemPreview,
+  useListItems,
+  useLists,
+  useUploads,
+  type Upload,
+} from "@/data/lists-store";
+import type { Attachment, ListEntry } from "@/data/todo-lists";
+import {
+  pickDocuments,
+  pickFromCamera,
+  pickFromGallery,
+  type PickedFile,
+} from "@/lib/attachments";
+import { addToPhoneCalendar, requestReminderPermission } from "@/lib/reminders";
 import {
   startOfDay,
   useDateFormatter,
@@ -27,7 +45,15 @@ import {
 
 type Row =
   | { type: "date"; key: string; label: string }
-  | { type: "item"; key: string; item: ListEntry };
+  | { type: "item"; key: string; item: ListEntry }
+  | { type: "upload"; key: string; upload: Upload };
+
+const UPLOAD_ICONS: Record<PickedFile["kind"], IconName> = {
+  image: "gallery",
+  video: "video",
+  audio: "mic",
+  file: "file",
+};
 
 /** Items in order, with a date row before the first item of each day. */
 function buildRows(items: ListEntry[], formatDate: DateFormatter): Row[] {
@@ -52,10 +78,29 @@ function buildRows(items: ListEntry[], formatDate: DateFormatter): Row[] {
 export default function ListPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const colors = useWhatsAppColors();
-  const { lists, addItem, toggleItem, deleteItems, ensureLinkPreview } =
-    useLists();
+  const {
+    lists,
+    addItem,
+    sendAttachments,
+    addEvent,
+    refreshReminders,
+    toggleItem,
+    deleteItems,
+    ensureLinkPreview,
+  } = useLists();
   const list = lists.find((l) => l.id === id);
   const { items, loading } = useListItems(id);
+  const { uploads, retry, dismiss } = useUploads(id);
+  const [attachOpen, setAttachOpen] = useState(false);
+  const [eventOpen, setEventOpen] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [viewing, setViewing] = useState<Attachment | null>(null);
+  // Current time for "is this event still ahead?", refreshed every minute.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Fetch previews for links that don't have one yet (new or older items).
   useEffect(() => {
@@ -67,7 +112,18 @@ export default function ListPage() {
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
 
   const formatDate = useDateFormatter();
-  const rows = useMemo(() => buildRows(items, formatDate), [items, formatDate]);
+  const rows = useMemo<Row[]>(
+    () => [
+      ...buildRows(items, formatDate),
+      // Uploads in progress show at the end, like messages being sent.
+      ...uploads.map((upload) => ({
+        type: "upload" as const,
+        key: `upload-${upload.id}`,
+        upload,
+      })),
+    ],
+    [items, formatDate, uploads],
+  );
   const selecting = selected.size > 0;
   const doneCount = items.filter((item) => item.done).length;
   const canSend = input.trim().length > 0;
@@ -114,12 +170,63 @@ export default function ListPage() {
           text: "Delete",
           style: "destructive",
           onPress: () => {
-            deleteItems(id, toDelete, remaining.at(-1)?.text ?? "");
+            const last = remaining.at(-1);
+            deleteItems(id, toDelete, last ? itemPreview(last) : "");
             clearSelection();
           },
         },
       ],
     );
+  };
+
+  const showError = (title: string) => (error: unknown) => {
+    console.warn(title, error);
+    Alert.alert(
+      title,
+      error instanceof Error ? error.message : "Please try again.",
+    );
+  };
+
+  const onAttach = (choice: AttachChoice) => {
+    if (choice === "event") {
+      setEventOpen(true);
+      return;
+    }
+    const pick =
+      choice === "camera"
+        ? pickFromCamera()
+        : choice === "gallery"
+          ? pickFromGallery()
+          : pickDocuments(choice === "audio" ? "audio" : undefined);
+    pick
+      .then((files) => {
+        if (files.length > 0) sendAttachments(id, files);
+      })
+      .catch(showError("Couldn't add the attachment"));
+  };
+
+  const createEvent = async ({
+    title,
+    when,
+    remind,
+    addToCalendar,
+  }: NewEvent) => {
+    addEvent(id, title, when.getTime(), remind);
+    if (remind && when.getTime() > Date.now()) {
+      const allowed = await requestReminderPermission().catch(() => false);
+      if (allowed) refreshReminders();
+      else {
+        Alert.alert(
+          "Reminders are off",
+          "Allow notifications for Quick List in your phone's settings to get event reminders.",
+        );
+      }
+    }
+    if (addToCalendar) {
+      addToPhoneCalendar({ title, start: when }).catch(
+        showError("Couldn't add to your calendar"),
+      );
+    }
   };
 
   const sendItem = () => {
@@ -241,8 +348,86 @@ export default function ListPage() {
               );
             }
 
+            if (row.type === "upload") {
+              const { upload } = row;
+              return (
+                <View style={styles.itemRow}>
+                  <View
+                    style={[
+                      styles.bubble,
+                      styles.uploadBubble,
+                      { backgroundColor: colors.bubble },
+                    ]}
+                  >
+                    <View style={styles.uploadRow}>
+                      <Icon
+                        name={UPLOAD_ICONS[upload.file.kind]}
+                        size={22}
+                        color={colors.subText}
+                      />
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.uploadName,
+                          { color: colors.bubbleText },
+                        ]}
+                      >
+                        {upload.file.voice ? "Voice message" : upload.file.name}
+                      </Text>
+                    </View>
+                    {upload.error ? (
+                      <View style={styles.uploadRow}>
+                        <Text
+                          style={[styles.uploadError, { color: colors.danger }]}
+                        >
+                          {upload.error}
+                        </Text>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel="Retry upload"
+                          hitSlop={8}
+                          onPress={() => retry(upload.id)}
+                        >
+                          <Icon name="retry" size={22} color={colors.accent} />
+                        </Pressable>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel="Cancel upload"
+                          hitSlop={8}
+                          onPress={() => dismiss(upload.id)}
+                        >
+                          <Icon name="close" size={22} color={colors.subText} />
+                        </Pressable>
+                      </View>
+                    ) : (
+                      <View
+                        accessibilityLabel={`Uploading, ${Math.round(upload.progress * 100)}%`}
+                        style={[
+                          styles.track,
+                          { backgroundColor: colors.divider },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.trackFill,
+                            {
+                              backgroundColor: colors.accent,
+                              width: `${Math.max(upload.progress, 0.03) * 100}%`,
+                            },
+                          ]}
+                        />
+                      </View>
+                    )}
+                  </View>
+                </View>
+              );
+            }
+
             const { item } = row;
             const isSelected = selected.has(item.id);
+            const isEvent = item.remindAt !== undefined;
+            const reminding =
+              isEvent && !item.noReminder && !item.done && item.remindAt! > now;
 
             return (
               <Pressable
@@ -265,10 +450,64 @@ export default function ListPage() {
                     style={[
                       styles.bubble,
                       item.link && styles.bubbleWithLink,
+                      item.attachment && styles.bubbleWithMedia,
                       { backgroundColor: colors.bubble },
                       pressed && !selecting && styles.pressed,
                     ]}
                   >
+                    {item.attachment && (
+                      <AttachmentView
+                        attachment={item.attachment}
+                        disabled={selecting}
+                        onOpenMedia={setViewing}
+                        onLongPress={() => toggleSelected(item.id)}
+                      />
+                    )}
+                    {isEvent && (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Add event to phone calendar"
+                        disabled={selecting}
+                        onPress={() =>
+                          addToPhoneCalendar({
+                            title: item.text,
+                            start: new Date(item.remindAt!),
+                          }).catch(showError("Couldn't add to your calendar"))
+                        }
+                        onLongPress={() => toggleSelected(item.id)}
+                        style={[
+                          styles.eventCard,
+                          { backgroundColor: colors.linkCard },
+                        ]}
+                      >
+                        <View style={styles.eventIcon}>
+                          <Icon name="calendar" size={22} color="#FFFFFF" />
+                        </View>
+                        <View style={styles.eventText}>
+                          <Text
+                            style={[
+                              styles.eventWhen,
+                              { color: colors.bubbleText },
+                            ]}
+                          >
+                            {formatDate.dayLabel(item.remindAt!)} ·{" "}
+                            {formatDate.time(item.remindAt!)}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.eventHint,
+                              { color: colors.subText },
+                            ]}
+                          >
+                            {reminding ? "Reminder on · " : ""}Tap to add to
+                            calendar
+                          </Text>
+                        </View>
+                        {reminding && (
+                          <Icon name="bell" size={18} color={colors.subText} />
+                        )}
+                      </Pressable>
+                    )}
                     {item.link && (
                       <LinkPreviewCard
                         link={item.link}
@@ -277,17 +516,20 @@ export default function ListPage() {
                         onLongPress={() => toggleSelected(item.id)}
                       />
                     )}
-                    <LinkifiedText
-                      text={item.text}
-                      disabled={selecting}
-                      onPress={() => onPressItem(item)}
-                      onLongPress={() => toggleSelected(item.id)}
-                      style={[
-                        styles.bubbleText,
-                        { color: colors.bubbleText },
-                        item.done && styles.doneText,
-                      ]}
-                    />
+                    {item.text ? (
+                      <LinkifiedText
+                        text={item.text}
+                        disabled={selecting}
+                        onPress={() => onPressItem(item)}
+                        onLongPress={() => toggleSelected(item.id)}
+                        style={[
+                          styles.bubbleText,
+                          { color: colors.bubbleText },
+                          item.done && styles.doneText,
+                          item.attachment && styles.mediaCaption,
+                        ]}
+                      />
+                    ) : null}
                     <View style={styles.bubbleMeta}>
                       <Text style={[styles.time, { color: colors.subText }]}>
                         {formatDate.time(item.createdAt)}
@@ -310,42 +552,93 @@ export default function ListPage() {
           edges={["bottom"]}
           style={{ backgroundColor: colors.inputBar }}
         >
-          <View style={styles.inputBar}>
-            <TextInput
-              accessibilityLabel="Add an item"
-              placeholder="Add an item"
-              placeholderTextColor={colors.subText}
-              returnKeyType="send"
-              submitBehavior="submit"
-              value={input}
-              onChangeText={setInput}
-              onSubmitEditing={sendItem}
-              style={[
-                styles.input,
-                { backgroundColor: colors.input, color: colors.headerText },
-              ]}
+          {recording ? (
+            <VoiceRecorderBar
+              onSend={(file) => {
+                setRecording(false);
+                sendAttachments(id, [file]);
+              }}
+              onCancel={() => setRecording(false)}
+              onError={(message) => {
+                setRecording(false);
+                Alert.alert("Voice note", message);
+              }}
             />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Add item"
-              disabled={!canSend}
-              onPress={sendItem}
-              style={({ pressed }) => [
-                styles.sendButton,
-                !canSend && styles.sendDisabled,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Icon
-                name="send"
-                size={22}
-                color="#FFFFFF"
-                style={styles.sendIcon}
-              />
-            </Pressable>
-          </View>
+          ) : (
+            <View style={styles.inputBar}>
+              <View
+                style={[styles.inputPill, { backgroundColor: colors.input }]}
+              >
+                <TextInput
+                  accessibilityLabel="Add an item"
+                  placeholder="Add an item"
+                  placeholderTextColor={colors.subText}
+                  returnKeyType="send"
+                  submitBehavior="submit"
+                  multiline={false}
+                  value={input}
+                  onChangeText={setInput}
+                  onSubmitEditing={sendItem}
+                  style={[styles.input, { color: colors.headerText }]}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Attach"
+                  hitSlop={6}
+                  onPress={() => setAttachOpen(true)}
+                  style={styles.pillButton}
+                >
+                  <Icon
+                    name="attach"
+                    size={24}
+                    color={colors.subText}
+                    style={styles.attachIcon}
+                  />
+                </Pressable>
+                {!canSend && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Create event"
+                    hitSlop={6}
+                    onPress={() => setEventOpen(true)}
+                    style={styles.pillButton}
+                  >
+                    <Icon name="calendar" size={23} color={colors.subText} />
+                  </Pressable>
+                )}
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={canSend ? "Add item" : "Record voice note"}
+                onPress={canSend ? sendItem : () => setRecording(true)}
+                style={({ pressed }) => [
+                  styles.sendButton,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Icon
+                  name={canSend ? "send" : "mic"}
+                  size={22}
+                  color="#FFFFFF"
+                  style={canSend && styles.sendIcon}
+                />
+              </Pressable>
+            </View>
+          )}
         </SafeAreaView>
       </KeyboardAvoidingView>
+
+      <AttachSheet
+        visible={attachOpen}
+        onSelect={onAttach}
+        onClose={() => setAttachOpen(false)}
+      />
+      <EventDialog
+        visible={eventOpen}
+        onCreate={createEvent}
+        onClose={() => setEventOpen(false)}
+      />
+      <MediaViewer attachment={viewing} onClose={() => setViewing(null)} />
     </View>
   );
 }
@@ -433,6 +726,41 @@ const styles = StyleSheet.create({
     paddingTop: 4,
     paddingHorizontal: 4,
   },
+  bubbleWithMedia: {
+    paddingTop: 4,
+    paddingHorizontal: 4,
+  },
+  mediaCaption: {
+    maxWidth: MEDIA_WIDTH,
+    paddingHorizontal: 4,
+    paddingTop: 4,
+  },
+  eventCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 8,
+    borderRadius: 8,
+    marginBottom: 4,
+    minWidth: 220,
+  },
+  eventIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 8,
+    backgroundColor: "#E5384D",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  eventText: { flex: 1 },
+  eventWhen: { fontSize: 15, fontWeight: "600" },
+  eventHint: { fontSize: 12, marginTop: 2 },
+  uploadBubble: { width: MEDIA_WIDTH + 8, gap: 10, paddingVertical: 10 },
+  uploadRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  uploadName: { flex: 1, fontSize: 15 },
+  uploadError: { flex: 1, fontSize: 14 },
+  track: { height: 4, borderRadius: 2, overflow: "hidden" },
+  trackFill: { height: 4, borderRadius: 2 },
   bubbleText: { fontSize: 16, lineHeight: 21 },
   doneText: {
     textDecorationLine: "line-through",
@@ -460,14 +788,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 6,
   },
+  inputPill: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 46,
+    borderRadius: 23,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingRight: 6,
+  },
   input: {
     flex: 1,
     minWidth: 0,
     minHeight: 46,
-    paddingHorizontal: 18,
-    borderRadius: 23,
+    paddingLeft: 18,
+    paddingRight: 4,
     fontSize: 16,
   },
+  pillButton: {
+    width: 38,
+    height: 46,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  // Tilted like WhatsApp's paperclip.
+  attachIcon: { transform: [{ rotate: "-45deg" }] },
   sendButton: {
     width: 46,
     height: 46,
@@ -477,7 +822,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: ACCENT,
   },
-  sendDisabled: { opacity: 0.5 },
   sendIcon: {
     marginLeft: 2,
   },

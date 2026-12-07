@@ -10,18 +10,26 @@ import {
 
 import { useAuth } from "@/lib/auth-provider";
 import { db } from "@/lib/firebase";
+import { Appearance } from "react-native";
 
 export type DateFormatSetting =
   "auto" | "dd/mm/yyyy" | "mm/dd/yyyy" | "dd.mm.yyyy" | "yyyy-mm-dd";
 
 export type TimeFormatSetting = "auto" | "12h" | "24h";
 
+export type ThemeSetting = "system" | "light" | "dark";
+
 export type Settings = {
   dateFormat: DateFormatSetting;
   timeFormat: TimeFormatSetting;
+  theme: ThemeSetting;
 };
 
-const DEFAULTS: Settings = { dateFormat: "auto", timeFormat: "auto" };
+const DEFAULTS: Settings = {
+  dateFormat: "auto",
+  timeFormat: "auto",
+  theme: "system",
+};
 
 type SettingsStore = {
   settings: Settings;
@@ -50,6 +58,15 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       (error) => console.warn("Failed to load settings", error),
     );
   }, [uid]);
+
+  // Light/dark override for the whole app; "system" follows the phone.
+  // react-native-web has no override, so the browser's setting always wins.
+  useEffect(() => {
+    if (typeof Appearance.setColorScheme !== "function") return;
+    Appearance.setColorScheme(
+      settings.theme === "system" ? "unspecified" : settings.theme,
+    );
+  }, [settings.theme]);
 
   const store = useMemo<SettingsStore>(
     () => ({

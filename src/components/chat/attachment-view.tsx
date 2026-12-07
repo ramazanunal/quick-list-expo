@@ -1,0 +1,297 @@
+import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
+import { Image } from "expo-image";
+import * as WebBrowser from "expo-web-browser";
+import { useEffect, useRef } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+
+import { Icon } from "@/components/ui/icon";
+import { useWhatsAppColors } from "@/constants/whatsapp";
+import type { Attachment } from "@/data/todo-lists";
+import { formatBytes, formatDuration } from "@/lib/attachments";
+
+/** Width of media inside a bubble, like WhatsApp's fixed-size photos. */
+export const MEDIA_WIDTH = 250;
+
+type AttachmentViewProps = {
+  attachment: Attachment;
+  /** While selecting items, taps select instead of opening. */
+  disabled: boolean;
+  onOpenMedia: (attachment: Attachment) => void;
+  onLongPress: () => void;
+};
+
+export function AttachmentView(props: AttachmentViewProps) {
+  switch (props.attachment.kind) {
+    case "image":
+    case "video":
+      return <MediaPreview {...props} />;
+    case "audio":
+      return <AudioAttachment {...props} />;
+    default:
+      return <FileAttachment {...props} />;
+  }
+}
+
+/** Photo or video tile; tapping it opens the full-screen viewer. */
+function MediaPreview({
+  attachment,
+  disabled,
+  onOpenMedia,
+  onLongPress,
+}: AttachmentViewProps) {
+  const { width = 4, height = 3 } = attachment;
+  // Keep tall photos from taking over the screen, like WhatsApp.
+  const aspectRatio = Math.max(width / height, 0.6);
+  const isVideo = attachment.kind === "video";
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={isVideo ? "Play video" : "Open photo"}
+      disabled={disabled}
+      onPress={() => onOpenMedia(attachment)}
+      onLongPress={onLongPress}
+      delayLongPress={300}
+      style={[styles.media, { aspectRatio }]}
+    >
+      {isVideo ? (
+        <View style={[StyleSheet.absoluteFill, styles.videoBackground]} />
+      ) : (
+        <Image
+          source={attachment.url}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          transition={150}
+          accessibilityIgnoresInvertColors
+        />
+      )}
+      {isVideo && (
+        <>
+          <View style={styles.playCircle}>
+            <Icon name="play" size={30} color="#FFFFFF" />
+          </View>
+          <View style={styles.videoMeta}>
+            <Icon name="video" size={16} color="#FFFFFF" />
+            {attachment.durationMs ? (
+              <Text style={styles.videoMetaText}>
+                {formatDuration(attachment.durationMs)}
+              </Text>
+            ) : null}
+          </View>
+        </>
+      )}
+    </Pressable>
+  );
+}
+
+/** Voice note or audio file with play/pause and a progress bar. */
+function AudioAttachment({ attachment, disabled }: AttachmentViewProps) {
+  const colors = useWhatsAppColors();
+  // Load the audio only when first played, so long lists stay light.
+  const player = useAudioPlayer(null, { updateInterval: 200 });
+  const status = useAudioPlayerStatus(player);
+  const loadedUrl = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (status.didJustFinish) {
+      player.pause();
+      player.seekTo(0).catch(() => {});
+    }
+  }, [status.didJustFinish, player]);
+
+  const toggle = () => {
+    if (status.playing) {
+      player.pause();
+      return;
+    }
+    if (loadedUrl.current !== attachment.url) {
+      player.replace({ uri: attachment.url });
+      loadedUrl.current = attachment.url;
+    }
+    player.play();
+  };
+
+  const durationMs =
+    status.duration > 0 ? status.duration * 1000 : (attachment.durationMs ?? 0);
+  const progress =
+    durationMs > 0 ? (status.currentTime * 1000) / durationMs : 0;
+  const shownTime =
+    status.playing || status.currentTime > 0
+      ? status.currentTime * 1000
+      : durationMs;
+
+  return (
+    <View style={styles.audio}>
+      <View
+        style={[
+          styles.audioAvatar,
+          { backgroundColor: attachment.voice ? colors.accent : "#FA6533" },
+        ]}
+      >
+        <Icon
+          name={attachment.voice ? "mic" : "audio"}
+          size={22}
+          color="#FFFFFF"
+        />
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={status.playing ? "Pause" : "Play"}
+        disabled={disabled}
+        hitSlop={8}
+        onPress={toggle}
+        style={styles.playButton}
+      >
+        {status.isBuffering && status.playing ? (
+          <ActivityIndicator color={colors.subText} />
+        ) : (
+          <Icon
+            name={status.playing ? "pause" : "play"}
+            size={30}
+            color={colors.subText}
+          />
+        )}
+      </Pressable>
+      <View style={styles.audioBody}>
+        {!attachment.voice && (
+          <Text
+            numberOfLines={1}
+            style={[styles.audioName, { color: colors.bubbleText }]}
+          >
+            {attachment.name}
+          </Text>
+        )}
+        <View style={[styles.track, { backgroundColor: colors.divider }]}>
+          <View
+            style={[
+              styles.trackFill,
+              {
+                backgroundColor: colors.tickDone,
+                width: `${Math.min(progress, 1) * 100}%`,
+              },
+            ]}
+          />
+        </View>
+        <Text style={[styles.audioTime, { color: colors.subText }]}>
+          {formatDuration(shownTime)}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+/** Document card: icon, name and size; tapping it opens the file. */
+function FileAttachment({
+  attachment,
+  disabled,
+  onLongPress,
+}: AttachmentViewProps) {
+  const colors = useWhatsAppColors();
+  const extension = attachment.name.split(".").pop()?.toUpperCase() ?? "";
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Open ${attachment.name}`}
+      disabled={disabled}
+      onPress={() => WebBrowser.openBrowserAsync(attachment.url)}
+      onLongPress={onLongPress}
+      delayLongPress={300}
+      style={[styles.file, { backgroundColor: colors.linkCard }]}
+    >
+      <View style={[styles.fileIcon, { backgroundColor: "#7F66FF" }]}>
+        <Icon name="file" size={22} color="#FFFFFF" />
+      </View>
+      <View style={styles.fileText}>
+        <Text
+          numberOfLines={2}
+          style={[styles.fileName, { color: colors.bubbleText }]}
+        >
+          {attachment.name}
+        </Text>
+        <Text style={[styles.fileMeta, { color: colors.subText }]}>
+          {[formatBytes(attachment.size), extension]
+            .filter(Boolean)
+            .join(" · ")}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  media: {
+    width: MEDIA_WIDTH,
+    borderRadius: 8,
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  videoBackground: { backgroundColor: "#1F2C34" },
+  playCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: "rgba(0, 0, 0, 0.45)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  videoMeta: {
+    position: "absolute",
+    left: 8,
+    bottom: 6,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  videoMetaText: { color: "#FFFFFF", fontSize: 12, fontWeight: "500" },
+  audio: {
+    width: MEDIA_WIDTH,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 4,
+  },
+  audioAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  playButton: {
+    width: 36,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  audioBody: { flex: 1, gap: 4, paddingRight: 4 },
+  audioName: { fontSize: 14 },
+  track: { height: 4, borderRadius: 2, overflow: "hidden" },
+  trackFill: { height: 4, borderRadius: 2 },
+  audioTime: { fontSize: 11 },
+  file: {
+    width: MEDIA_WIDTH,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 10,
+    borderRadius: 8,
+  },
+  fileIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  fileText: { flex: 1, minWidth: 0 },
+  fileName: { fontSize: 15 },
+  fileMeta: { fontSize: 12, marginTop: 2 },
+});
