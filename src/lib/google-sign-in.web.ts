@@ -7,6 +7,7 @@ import {
 } from "firebase/auth";
 
 import { auth } from "@/lib/firebase-auth";
+import { cancelAllReminders } from "@/lib/reminders";
 
 /** Resolves false if the user closed the popup. */
 export async function signInWithGoogle(): Promise<boolean> {
@@ -48,5 +49,7 @@ export async function reauthenticateWithGoogle(): Promise<boolean> {
 }
 
 export async function signOut() {
+  // This device stops reminding about the signed-out account's events.
+  await cancelAllReminders().catch(() => {});
   await firebaseSignOut(auth);
 }

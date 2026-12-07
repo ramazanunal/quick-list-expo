@@ -48,11 +48,7 @@ import {
   type PickedFile,
 } from "@/lib/attachments";
 import { fetchLinkPreview, firstUrl } from "@/lib/links";
-import {
-  cancelAllReminders,
-  syncReminders,
-  type Reminder,
-} from "@/lib/reminders";
+import { syncReminders, type Reminder } from "@/lib/reminders";
 
 export const ALL_GROUP = "All";
 
@@ -91,6 +87,8 @@ type ListsStore = {
   ) => void;
   /** Re-schedules reminders on this device, e.g. after permission is given. */
   refreshReminders: () => void;
+  /** Every event in every list, soonest first (for the calendar). */
+  events: CalendarEvent[];
   toggleItem: (listId: string, item: ListEntry) => void;
   /** Fetches and saves the link preview for an item, if it needs one. */
   ensureLinkPreview: (listId: string, item: ListEntry) => void;
@@ -101,6 +99,21 @@ type ListsStore = {
    * left in the list ("" if none), shown on the home screen.
    */
   deleteItems: (listId: string, items: ListEntry[], newPreview: string) => void;
+};
+
+/**
+ * An event item, mirrored in users/{uid}/events/{itemId} so the calendar
+ * and reminders can see events from every list without loading them all.
+ */
+export type CalendarEvent = {
+  itemId: string;
+  listId: string;
+  title: string;
+  /** When it happens, in ms. */
+  at: number;
+  done: boolean;
+  /** False if the user turned the reminder off. */
+  remind: boolean;
 };
 
 /** A file being uploaded; it becomes an item when the upload finishes. */
@@ -135,7 +148,12 @@ const groupsCol = (uid: string) => collection(db, "users", uid, "groups");
 const listsCol = (uid: string) => collection(db, "users", uid, "lists");
 const itemsCol = (uid: string, listId: string) =>
   collection(db, "users", uid, "lists", listId, "items");
-const remindersCol = (uid: string) => collection(db, "users", uid, "reminders");
+const eventsCol = (uid: string) => collection(db, "users", uid, "events");
+/** Before the events mirror, only active reminders were mirrored here. */
+const legacyRemindersCol = (uid: string) =>
+  collection(db, "users", uid, "reminders");
+/** Bumped when the events mirror needs rebuilding from the items. */
+const EVENTS_VERSION = 1;
 
 /** Text shown for an item in the home screen's preview of its list. */
 export function itemPreview(
@@ -148,6 +166,19 @@ export function itemPreview(
 
 /** The latest reminders seen, so they can be re-scheduled on demand. */
 let latestReminders: Reminder[] = [];
+
+/** Reminders this device should schedule: future, not done, not muted. */
+function toReminders(events: CalendarEvent[]): Reminder[] {
+  const now = Date.now();
+  return events
+    .filter((e) => e.remind && !e.done && e.at > now)
+    .map((e) => ({
+      itemId: e.itemId,
+      listId: e.listId,
+      title: e.title,
+      remindAt: e.at,
+    }));
+}
 
 // ---- Helpers ---------------------------------------------------------------
 
@@ -193,7 +224,10 @@ async function seedNewUser(uid: string) {
   if (snap.exists()) return;
 
   const batch = writeBatch(db);
-  batch.set(userDoc(uid), { createdAt: serverTimestamp() });
+  batch.set(userDoc(uid), {
+    createdAt: serverTimestamp(),
+    eventsVersion: EVENTS_VERSION,
+  });
   initialGroups.forEach((name, index) => {
     batch.set(doc(groupsCol(uid)), {
       name,
@@ -202,6 +236,51 @@ async function seedNewUser(uid: string) {
     });
   });
   await batch.commit();
+}
+
+/**
+ * Builds the events mirror from the event items in every list, once per
+ * account (older accounts only mirrored active reminders).
+ */
+async function migrateEvents(uid: string) {
+  const user = await getDoc(userDoc(uid));
+  if (!user.exists() || (user.data().eventsVersion ?? 0) >= EVENTS_VERSION) {
+    return;
+  }
+
+  const writes: ((batch: ReturnType<typeof writeBatch>) => void)[] = [];
+  const lists = await getDocs(listsCol(uid));
+  for (const list of lists.docs) {
+    const items = await getDocs(
+      query(itemsCol(uid, list.id), where("remindAt", ">", 0)),
+    );
+    for (const item of items.docs) {
+      const data = item.data();
+      writes.push((batch) =>
+        batch.set(doc(eventsCol(uid), item.id), {
+          listId: list.id,
+          title: data.text ?? "",
+          at: data.remindAt,
+          done: !!data.done,
+          remind: !data.noReminder,
+        }),
+      );
+    }
+  }
+  const legacy = await getDocs(legacyRemindersCol(uid));
+  for (const reminder of legacy.docs) {
+    writes.push((batch) => batch.delete(reminder.ref));
+  }
+  writes.push((batch) =>
+    batch.set(userDoc(uid), { eventsVersion: EVENTS_VERSION }, { merge: true }),
+  );
+
+  // A Firestore batch holds at most 500 writes; the version is set last.
+  for (let i = 0; i < writes.length; i += 450) {
+    const batch = writeBatch(db);
+    writes.slice(i, i + 450).forEach((write) => write(batch));
+    await batch.commit();
+  }
 }
 
 /**
@@ -216,9 +295,11 @@ export async function deleteUserData(uid: string) {
     refs.push(...items.docs.map((d) => d.ref), list.ref);
   }
   const groups = await getDocs(groupsCol(uid));
-  const reminders = await getDocs(remindersCol(uid));
+  const events = await getDocs(eventsCol(uid));
+  const reminders = await getDocs(legacyRemindersCol(uid));
   refs.push(
     ...groups.docs.map((d) => d.ref),
+    ...events.docs.map((d) => d.ref),
     ...reminders.docs.map((d) => d.ref),
     userDoc(uid),
   );
@@ -241,13 +322,16 @@ export function ListsProvider({ children }: { children: ReactNode }) {
   const [groupDocs, setGroupDocs] = useState<Group[]>([]);
   const [loaded, setLoaded] = useState({ lists: false, groups: false });
   const [uploads, setUploads] = useState<Upload[]>([]);
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
 
   // The provider is keyed by uid in the root layout, so state starts fresh
   // for every account.
   useEffect(() => {
     if (!uid) return;
 
-    seedNewUser(uid).catch(reportError("set up your account"));
+    seedNewUser(uid)
+      .then(() => migrateEvents(uid))
+      .catch(reportError("set up your account"));
 
     // Show the copy saved on this device right away, unless Firestore has
     // already answered by the time it's read.
@@ -281,31 +365,35 @@ export function ListsProvider({ children }: { children: ReactNode }) {
       reportError("load your lists"),
     );
 
-    // Reminders sync through Firestore; each device schedules its own
-    // notifications for them.
-    const unsubscribeReminders = onSnapshot(
-      remindersCol(uid),
+    // Events sync through Firestore; each device schedules its own
+    // notifications for the ones that should remind.
+    const unsubscribeEvents = onSnapshot(
+      query(eventsCol(uid), orderBy("at")),
       (snap) => {
-        latestReminders = snap.docs.map((d) => ({
+        const next = snap.docs.map((d): CalendarEvent => ({
           itemId: d.id,
           listId: d.data().listId as string,
           title: d.data().title as string,
-          remindAt: d.data().remindAt as number,
+          at: d.data().at as number,
+          done: !!d.data().done,
+          remind: d.data().remind !== false,
         }));
+        setEvents(next);
+        latestReminders = toReminders(next);
         syncReminders(latestReminders).catch((error) =>
           console.warn("Failed to schedule reminders", error),
         );
       },
-      (error) => console.warn("Failed to load reminders", error),
+      (error) => console.warn("Failed to load events", error),
     );
 
     return () => {
       unsubscribeGroups();
       unsubscribeLists();
-      unsubscribeReminders();
-      // Signed out (or switched account): this device stops reminding.
+      unsubscribeEvents();
+      // Scheduled notifications stay when the app closes, so reminders
+      // still arrive; signOut() cancels them.
       latestReminders = [];
-      cancelAllReminders().catch(() => {});
     };
   }, [uid]);
 
@@ -452,13 +540,13 @@ export function ListsProvider({ children }: { children: ReactNode }) {
         ...(remind ? {} : { noReminder: true }),
         createdAt: serverTimestamp(),
       });
-      if (remind && remindAt > Date.now()) {
-        batch.set(doc(remindersCol(owner), itemRef.id), {
-          listId,
-          title,
-          remindAt,
-        });
-      }
+      batch.set(doc(eventsCol(owner), itemRef.id), {
+        listId,
+        title,
+        at: remindAt,
+        done: false,
+        remind,
+      });
       batch.update(doc(listsCol(owner), listId), {
         preview: itemPreview({ text: title, remindAt }),
         totalTasks: increment(1),
@@ -477,17 +565,19 @@ export function ListsProvider({ children }: { children: ReactNode }) {
       const owner = requireUid();
       const batch = writeBatch(db);
       batch.update(doc(itemsCol(owner, listId), item.id), { done: !item.done });
-      // Done events don't remind; undoing one brings back a future reminder.
-      if (item.remindAt && !item.noReminder) {
-        const reminderRef = doc(remindersCol(owner), item.id);
-        if (!item.done) batch.delete(reminderRef);
-        else if (item.remindAt > Date.now()) {
-          batch.set(reminderRef, {
+      // Done events don't remind; undoing one brings a future reminder back.
+      if (item.remindAt) {
+        batch.set(
+          doc(eventsCol(owner), item.id),
+          {
             listId,
             title: item.text,
-            remindAt: item.remindAt,
-          });
-        }
+            at: item.remindAt,
+            done: !item.done,
+            remind: !item.noReminder,
+          },
+          { merge: true },
+        );
       }
       batch.update(doc(listsCol(owner), listId), {
         completedTasks: increment(item.done ? -1 : 1),
@@ -526,7 +616,7 @@ export function ListsProvider({ children }: { children: ReactNode }) {
         // remove the items too, at most 450 writes per batch.
         const [items, reminders] = await Promise.all([
           getDocs(itemsCol(owner, listId)),
-          getDocs(query(remindersCol(owner), where("listId", "==", listId))),
+          getDocs(query(eventsCol(owner), where("listId", "==", listId))),
         ]);
         deleteFilesOf(items.docs.map((d) => d.data().attachment));
         const refs = [
@@ -571,7 +661,7 @@ export function ListsProvider({ children }: { children: ReactNode }) {
         const batch = writeBatch(db);
         for (const item of chunk) {
           batch.delete(doc(itemsCol(owner, listId), item.id));
-          if (item.remindAt) batch.delete(doc(remindersCol(owner), item.id));
+          if (item.remindAt) batch.delete(doc(eventsCol(owner), item.id));
         }
         if (index === 0) {
           batch.update(doc(listsCol(owner), listId), {
@@ -596,12 +686,13 @@ export function ListsProvider({ children }: { children: ReactNode }) {
       sendAttachments,
       addEvent,
       refreshReminders,
+      events,
       toggleItem,
       deleteItems,
       deleteLists,
       ensureLinkPreview,
     };
-  }, [uid, lists, groupDocs, loaded]);
+  }, [uid, lists, groupDocs, loaded, events]);
 
   /** Uploads one file, then adds it to its list as an item. */
   function startUpload(owner: string, upload: Upload) {

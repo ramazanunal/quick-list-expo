@@ -6,6 +6,7 @@ import { useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
+  ScrollView,
   Platform,
   Pressable,
   StyleSheet,
@@ -17,17 +18,25 @@ import {
 
 import { Icon, type IconName } from "@/components/ui/icon";
 import { useWhatsAppColors } from "@/constants/whatsapp";
-import { useDateFormatter } from "@/lib/date-format";
+import type { TodoList } from "@/data/todo-lists";
+import { startOfDay, useDateFormatter } from "@/lib/date-format";
 
 export type NewEvent = {
   title: string;
   when: Date;
   remind: boolean;
   addToCalendar: boolean;
+  /** The chosen list, when the dialog shows a list picker. */
+  listId?: string;
 };
 
 type EventDialogProps = {
   visible: boolean;
+  /** Day to start on (any time that day); defaults to the next hour. */
+  initialDay?: number;
+  /** Pass lists to let the user choose one (e.g. from the calendar). */
+  lists?: TodoList[];
+  initialListId?: string;
   onCreate: (event: NewEvent) => void;
   onClose: () => void;
 };
@@ -47,25 +56,41 @@ export function EventDialog(props: EventDialogProps) {
   );
 }
 
-/** The next full hour from now, a sensible default for a new event. */
-function nextHour() {
+/**
+ * Default start: the next full hour today, or 9:00 on another chosen day.
+ */
+function defaultStart(day?: number) {
   const date = new Date();
-  date.setHours(date.getHours() + 1, 0, 0, 0);
-  return date;
+  if (day === undefined || startOfDay(day) === startOfDay(date.getTime())) {
+    date.setHours(date.getHours() + 1, 0, 0, 0);
+    return date;
+  }
+  const start = new Date(day);
+  start.setHours(9, 0, 0, 0);
+  return start;
 }
 
-function EventForm({ onCreate, onClose }: EventDialogProps) {
+function EventForm({
+  initialDay,
+  lists,
+  initialListId,
+  onCreate,
+  onClose,
+}: EventDialogProps) {
   const colors = useWhatsAppColors();
   const formatDate = useDateFormatter();
   const [title, setTitle] = useState("");
-  const [when, setWhen] = useState(nextHour);
+  const [when, setWhen] = useState(() => defaultStart(initialDay));
+  const [listId, setListId] = useState(initialListId ?? lists?.[0]?.id);
+  const [pickingList, setPickingList] = useState(false);
+  const list = lists?.find((l) => l.id === listId);
   const [remind, setRemind] = useState(true);
   const [addToCalendar, setAddToCalendar] = useState(false);
 
   // Time the dialog opened; close enough for the "already passed" hint.
   const [openedAt] = useState(() => Date.now());
   const inPast = when.getTime() <= openedAt;
-  const canCreate = title.trim().length > 0;
+  const canCreate = title.trim().length > 0 && (!lists || !!list);
 
   /** Keeps the time when the date changes, and the date when time changes. */
   const merge = (picked: Date, part: "date" | "time") => {
@@ -86,7 +111,6 @@ function EventForm({ onCreate, onClose }: EventDialogProps) {
     DateTimePickerAndroid.open({
       value: when,
       mode,
-      minimumDate: mode === "date" ? new Date() : undefined,
       onChange: (event: DateTimePickerEvent, date?: Date) => {
         if (event.type === "set" && date) merge(date, mode);
       },
@@ -94,7 +118,7 @@ function EventForm({ onCreate, onClose }: EventDialogProps) {
 
   const create = () => {
     if (!canCreate) return;
-    onCreate({ title: title.trim(), when, remind, addToCalendar });
+    onCreate({ title: title.trim(), when, remind, addToCalendar, listId });
     onClose();
   };
 
@@ -106,7 +130,6 @@ function EventForm({ onCreate, onClose }: EventDialogProps) {
           value={when}
           mode={mode}
           display="compact"
-          minimumDate={mode === "date" ? new Date() : undefined}
           onChange={(_event, date) => date && merge(date, mode)}
           accentColor={colors.accent}
           style={styles.iosPicker}
@@ -152,6 +175,88 @@ function EventForm({ onCreate, onClose }: EventDialogProps) {
               style={[styles.input, { color: colors.headerText }]}
             />
           </View>
+
+          {lists && (
+            <>
+              <View style={styles.row}>
+                <Icon name="lists" size={22} color={colors.subText} />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`List: ${list?.name ?? "none"}`}
+                  accessibilityState={{ expanded: pickingList }}
+                  onPress={() => setPickingList((open) => !open)}
+                  style={[styles.rowButton, styles.listButton]}
+                >
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.rowText,
+                      styles.grow,
+                      { color: list ? colors.headerText : colors.subText },
+                    ]}
+                  >
+                    {list ? `${list.icon} ${list.name}` : "Choose a list"}
+                  </Text>
+                  <Icon
+                    name="chevronRight"
+                    size={20}
+                    color={colors.subText}
+                    style={pickingList && styles.chevronOpen}
+                  />
+                </Pressable>
+              </View>
+              {pickingList && (
+                <ScrollView
+                  style={[styles.listPicker, { borderColor: colors.divider }]}
+                  nestedScrollEnabled
+                  keyboardShouldPersistTaps="handled"
+                >
+                  {lists.length === 0 ? (
+                    <Text style={[styles.noLists, { color: colors.subText }]}>
+                      No lists yet. Create one on the home screen first.
+                    </Text>
+                  ) : (
+                    lists.map((option) => {
+                      const selected = option.id === listId;
+                      return (
+                        <Pressable
+                          key={option.id}
+                          accessibilityRole="radio"
+                          accessibilityState={{ checked: selected }}
+                          onPress={() => {
+                            setListId(option.id);
+                            setPickingList(false);
+                          }}
+                          style={({ pressed }) => [
+                            styles.listOption,
+                            pressed && { backgroundColor: colors.pressed },
+                          ]}
+                        >
+                          <Text
+                            numberOfLines={1}
+                            style={[
+                              styles.rowText,
+                              styles.grow,
+                              { color: colors.headerText },
+                            ]}
+                          >
+                            {option.icon} {option.name}
+                          </Text>
+                          {selected && (
+                            <Icon
+                              name="check"
+                              size={20}
+                              color={colors.accent}
+                            />
+                          )}
+                        </Pressable>
+                      );
+                    })
+                  )}
+                </ScrollView>
+              )}
+            </>
+          )}
 
           {pickerRow("date", "calendar", formatDate.shortDate(when.getTime()))}
           {pickerRow("time", "clock", formatDate.time(when.getTime()))}
@@ -261,6 +366,23 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   iosPicker: { flex: 1, alignItems: "flex-start" },
   warning: { fontSize: 13, marginLeft: 38, marginBottom: 4 },
+  listButton: { flexDirection: "row", alignItems: "center", gap: 8 },
+  chevronOpen: { transform: [{ rotate: "90deg" }] },
+  listPicker: {
+    maxHeight: 200,
+    marginLeft: 38,
+    marginBottom: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+  },
+  listOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  noLists: { fontSize: 14, padding: 12 },
   actions: {
     flexDirection: "row",
     justifyContent: "flex-end",

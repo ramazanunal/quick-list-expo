@@ -8,6 +8,8 @@ export type DeviceDateSettings = {
   region: string | null;
   /** The phone's 12/24-hour switch, or null if unknown. */
   uses24h: boolean | null;
+  /** First day of the week: 0 = Sunday … 6 = Saturday, like Date.getDay(). */
+  firstWeekday: number;
 };
 
 /**
@@ -26,9 +28,9 @@ function fallbackSettings(): DeviceDateSettings {
   try {
     const tag = new Intl.DateTimeFormat().resolvedOptions().locale;
     const region = tag.split("-").find((part) => /^[A-Z]{2}$/.test(part));
-    return { region: region ?? null, uses24h: null };
+    return { region: region ?? null, uses24h: null, firstWeekday: 1 };
   } catch {
-    return { region: null, uses24h: null };
+    return { region: null, uses24h: null, firstWeekday: 1 };
   }
 }
 
@@ -52,6 +54,8 @@ export const useDeviceDateSettings: () => DeviceDateSettings = localization
       return {
         region: locale.regionCode,
         uses24h: calendar.uses24hourClock,
+        // expo-localization counts 1 = Sunday … 7 = Saturday; default Monday.
+        firstWeekday: calendar.firstWeekday ? calendar.firstWeekday - 1 : 1,
       };
     }
   : () => FALLBACK;

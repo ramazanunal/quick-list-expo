@@ -154,17 +154,28 @@ export default function Index() {
             <Text style={[styles.title, { color: colors.accent }]}>
               Quick List
             </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Settings"
-              hitSlop={12}
-              // settings/index.tsx is served at /settings, but this Expo Router
-              // version types it only as "/settings/index".
-              onPress={() => router.push("/settings" as Href)}
-              style={styles.iconButton}
-            >
-              <Icon name="settings" color={colors.headerText} />
-            </Pressable>
+            <View style={styles.topActions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Calendar"
+                hitSlop={12}
+                onPress={() => router.push("/calendar")}
+                style={styles.iconButton}
+              >
+                <Icon name="calendar" color={colors.headerText} />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Settings"
+                hitSlop={12}
+                // settings/index.tsx is served at /settings, but this Expo Router
+                // version types it only as "/settings/index".
+                onPress={() => router.push("/settings" as Href)}
+                style={styles.iconButton}
+              >
+                <Icon name="settings" color={colors.headerText} />
+              </Pressable>
+            </View>
           </View>
         )}
 
@@ -327,6 +338,7 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: 16,
   },
+  topActions: { flexDirection: "row", alignItems: "center", gap: 4 },
   iconButton: {
     width: 40,
     height: 40,

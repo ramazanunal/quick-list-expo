@@ -24,7 +24,8 @@
       "googleServicesFile": "./google-services.json",
       "permissions": [
         "android.permission.READ_CALENDAR",
-        "android.permission.WRITE_CALENDAR"
+        "android.permission.WRITE_CALENDAR",
+        "android.permission.SCHEDULE_EXACT_ALARM"
       ]
     },
     "web": {

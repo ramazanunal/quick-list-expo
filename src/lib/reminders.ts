@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Calendar from "expo-calendar";
 import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
@@ -45,6 +46,29 @@ export async function requestReminderPermission() {
   if (current.granted) return true;
   if (!current.canAskAgain) return false;
   return (await Notifications.requestPermissionsAsync()).granted;
+}
+
+const ASKED_EXACT_KEY = "asked-exact-alarms";
+
+/**
+ * True if Android would deliver reminders late (no "Alarms & reminders"
+ * permission) and we haven't asked the user about it yet.
+ */
+export async function shouldOfferExactAlarms() {
+  if (Platform.OS !== "android") return false;
+  if (await AsyncStorage.getItem(ASKED_EXACT_KEY)) return false;
+  const permission = await Notifications.getExactAlarmPermissionsAsync();
+  return !permission.granted && permission.canAskAgain;
+}
+
+/**
+ * Opens Android's "Alarms & reminders" setting. Resolves true if allowed.
+ * Only asked once; afterwards the user can change it in system settings.
+ */
+export async function requestExactAlarms() {
+  await AsyncStorage.setItem(ASKED_EXACT_KEY, "1");
+  const permission = await Notifications.requestExactAlarmPermissionsAsync();
+  return permission.granted;
 }
 
 /**

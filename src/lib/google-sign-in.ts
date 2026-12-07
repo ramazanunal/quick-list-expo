@@ -12,6 +12,7 @@ import {
 } from "firebase/auth";
 
 import { auth } from "@/lib/firebase-auth";
+import { cancelAllReminders } from "@/lib/reminders";
 
 GoogleSignin.configure({
   // The "Web client" OAuth ID, needed to get an idToken for Firebase.
@@ -67,6 +68,8 @@ export async function reauthenticateWithGoogle(): Promise<boolean> {
 }
 
 export async function signOut() {
+  // This device stops reminding about the signed-out account's events.
+  await cancelAllReminders().catch(() => {});
   await GoogleSignin.signOut().catch(() => {});
   await firebaseSignOut(auth);
 }

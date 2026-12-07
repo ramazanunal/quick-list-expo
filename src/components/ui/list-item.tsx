@@ -76,12 +76,7 @@ export function ListItem({
               >
                 {list.name}
               </Text>
-              <Text
-                style={[
-                  styles.time,
-                  { color: allDone ? colors.subText : colors.accent },
-                ]}
-              >
+              <Text style={[styles.time, { color: colors.subText }]}>
                 {formatDate.listTimestamp(list.updatedAt)}
               </Text>
             </View>
@@ -99,15 +94,6 @@ export function ListItem({
               >
                 {list.preview}
               </Text>
-              {!allDone && (
-                <View
-                  style={[styles.badge, { backgroundColor: colors.accent }]}
-                >
-                  <Text style={[styles.badgeText, { color: colors.badgeText }]}>
-                    {remaining}
-                  </Text>
-                </View>
-              )}
             </View>
           </View>
         </View>
@@ -173,18 +159,5 @@ const styles = StyleSheet.create({
     marginTop: 2,
     fontSize: 15,
     lineHeight: 20,
-  },
-  badge: {
-    minWidth: 21,
-    height: 21,
-    marginLeft: 8,
-    paddingHorizontal: 6,
-    borderRadius: 11,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  badgeText: {
-    fontSize: 12,
-    fontWeight: "700",
   },
 });

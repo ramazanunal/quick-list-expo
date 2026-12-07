@@ -104,6 +104,17 @@ export type DateFormatter = {
   listTimestamp: (ms: number) => string;
   /** Date separators in a list: "Today", "Yesterday", weekday, or full date. */
   dayLabel: (ms: number) => string;
+  /**
+   * Days that may be ahead (events): "Today", "Tomorrow", "Yesterday",
+   * a weekday within a week either way, else the full date.
+   */
+  eventDay: (ms: number) => string;
+  /** Full date in words, e.g. "20 November 2026". */
+  longDate: (ms: number) => string;
+  /** Calendar heading, e.g. "November 2026". */
+  monthTitle: (ms: number) => string;
+  /** One-letter weekday for calendar columns; 0 = Sunday. */
+  weekdayLetter: (day: number) => string;
 };
 
 type FormatterInput = {
@@ -184,6 +195,8 @@ export function createDateFormatter({
   };
 
   const shortWeekday = makeFormat(LANGUAGE, { weekday: "short" });
+  const narrowWeekday = makeFormat(LANGUAGE, { weekday: "narrow" });
+  const monthYear = makeFormat(LANGUAGE, { month: "long", year: "numeric" });
   const longWeekday = makeFormat(LANGUAGE, { weekday: "long" });
   const daysAgo = (ms: number) =>
     Math.round((startOfDay(Date.now()) - startOfDay(ms)) / DAY_MS);
@@ -205,6 +218,18 @@ export function createDateFormatter({
       if (days < 7) return longWeekday.format(ms);
       return longDate(ms);
     },
+    eventDay: (ms) => {
+      const days = daysAgo(ms);
+      if (days === 0) return "Today";
+      if (days === 1) return "Yesterday";
+      if (days === -1) return "Tomorrow";
+      if (Math.abs(days) < 7) return longWeekday.format(ms);
+      return longDate(ms);
+    },
+    longDate,
+    monthTitle: (ms) => monthYear.format(ms),
+    // 2026-11-01 was a Sunday, so adding `day` gives that weekday.
+    weekdayLetter: (day) => narrowWeekday.format(new Date(2026, 10, 1 + day)),
   };
 }
 

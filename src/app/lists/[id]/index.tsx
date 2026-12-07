@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   BackHandler,
   FlatList,
@@ -15,11 +16,12 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 
 import { AttachSheet, type AttachChoice } from "@/components/chat/attach-sheet";
 import { AttachmentView, MEDIA_WIDTH } from "@/components/chat/attachment-view";
-import { EventDialog, type NewEvent } from "@/components/chat/event-dialog";
+import { EventDialog } from "@/components/chat/event-dialog";
 import { LinkPreviewCard } from "@/components/chat/link-preview-card";
 import { LinkifiedText } from "@/components/chat/linkified-text";
 import { MediaViewer } from "@/components/chat/media-viewer";
 import { VoiceRecorderBar } from "@/components/chat/voice-recorder";
+import { ConfirmDialog } from "@/components/ui/dialogs";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { ACCENT, useWhatsAppColors } from "@/constants/whatsapp";
 import {
@@ -36,7 +38,9 @@ import {
   pickFromGallery,
   type PickedFile,
 } from "@/lib/attachments";
-import { addToPhoneCalendar, requestReminderPermission } from "@/lib/reminders";
+import { useEventCreator } from "@/hooks/use-event-creator";
+import { addToPhoneCalendar } from "@/lib/reminders";
+import { copyText, shareAttachment, shareText } from "@/lib/share";
 import {
   startOfDay,
   useDateFormatter,
@@ -54,6 +58,18 @@ const UPLOAD_ICONS: Record<PickedFile["kind"], IconName> = {
   audio: "mic",
   file: "file",
 };
+
+/** True if the item's text, file name or link matches the search. */
+function matches(item: ListEntry, query: string) {
+  return [
+    item.text,
+    item.attachment?.name,
+    item.attachment?.voice ? "voice message" : undefined,
+    item.link?.title,
+    item.link?.siteName,
+    item.link?.url,
+  ].some((field) => field?.toLowerCase().includes(query));
+}
 
 /** Items in order, with a date row before the first item of each day. */
 function buildRows(items: ListEntry[], formatDate: DateFormatter): Row[] {
@@ -82,8 +98,6 @@ export default function ListPage() {
     lists,
     addItem,
     sendAttachments,
-    addEvent,
-    refreshReminders,
     toggleItem,
     deleteItems,
     ensureLinkPreview,
@@ -95,6 +109,13 @@ export default function ListPage() {
   const [eventOpen, setEventOpen] = useState(false);
   const [recording, setRecording] = useState(false);
   const [viewing, setViewing] = useState<Attachment | null>(null);
+  const { createEvent, dialogs: eventDialogs } = useEventCreator();
+  // What's being deleted is kept while the dialog fades out.
+  const [deleteConfirm, setDeleteConfirm] = useState({
+    open: false,
+    ids: [] as string[],
+    withFiles: false,
+  });
   // Current time for "is this event still ahead?", refreshed every minute.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -110,38 +131,77 @@ export default function ListPage() {
   const listRef = useRef<FlatList<Row>>(null);
   const [input, setInput] = useState("");
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [searching, setSearching] = useState(false);
+  const [search, setSearch] = useState("");
+  const query = searching ? search.trim().toLowerCase() : "";
 
   const formatDate = useDateFormatter();
   const rows = useMemo<Row[]>(
-    () => [
-      ...buildRows(items, formatDate),
-      // Uploads in progress show at the end, like messages being sent.
-      ...uploads.map((upload) => ({
-        type: "upload" as const,
-        key: `upload-${upload.id}`,
-        upload,
-      })),
-    ],
-    [items, formatDate, uploads],
+    () =>
+      query
+        ? buildRows(
+            items.filter((item) => matches(item, query)),
+            formatDate,
+          )
+        : [
+            ...buildRows(items, formatDate),
+            // Uploads in progress show at the end, like messages being sent.
+            ...uploads.map((upload) => ({
+              type: "upload" as const,
+              key: `upload-${upload.id}`,
+              upload,
+            })),
+          ],
+    [items, formatDate, uploads, query],
   );
   const selecting = selected.size > 0;
+  const selectedItems = items.filter((item) => selected.has(item.id));
+  // Copy works on text; share sends text, or one photo, video or file.
+  const textOnly =
+    selectedItems.length > 0 &&
+    selectedItems.every((item) => !item.attachment && item.text);
+  const canShare =
+    textOnly || (selectedItems.length === 1 && !!selectedItems[0].attachment);
+  const [sharing, setSharing] = useState(false);
+  // Photos and videos, in order, to swipe through in the viewer.
+  const media = useMemo(
+    () =>
+      items.flatMap((item) =>
+        item.attachment?.kind === "image" || item.attachment?.kind === "video"
+          ? [item.attachment]
+          : [],
+      ),
+    [items],
+  );
   const doneCount = items.filter((item) => item.done).length;
   const canSend = input.trim().length > 0;
 
   const clearSelection = () => setSelected(new Set());
 
-  // Android back button leaves selection mode first, like WhatsApp.
+  const closeSearch = () => {
+    setSearching(false);
+    setSearch("");
+  };
+
+  // Android back button leaves selection mode, then search, like WhatsApp.
   useEffect(() => {
-    if (!selecting) return;
+    if (!selecting && !searching) return;
     const subscription = BackHandler.addEventListener(
       "hardwareBackPress",
       () => {
-        setSelected(new Set());
+        if (selecting) setSelected(new Set());
+        else {
+          setSearching(false);
+          setSearch("");
+        }
         return true;
       },
     );
     return () => subscription.remove();
-  }, [selecting]);
+  }, [selecting, searching]);
+
+  const openMedia = () =>
+    router.push({ pathname: "/lists/[id]/media", params: { id } });
 
   const toggleSelected = (itemId: string) =>
     setSelected((current) => {
@@ -158,25 +218,19 @@ export default function ListPage() {
 
   const confirmDelete = () => {
     const toDelete = items.filter((item) => selected.has(item.id));
-    const remaining = items.filter((item) => !selected.has(item.id));
-    const count = toDelete.length;
+    setDeleteConfirm({
+      open: true,
+      ids: toDelete.map((item) => item.id),
+      withFiles: toDelete.some((item) => item.attachment),
+    });
+  };
 
-    Alert.alert(
-      count === 1 ? "Delete item?" : `Delete ${count} items?`,
-      undefined,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: () => {
-            const last = remaining.at(-1);
-            deleteItems(id, toDelete, last ? itemPreview(last) : "");
-            clearSelection();
-          },
-        },
-      ],
-    );
+  const deleteSelected = () => {
+    const ids = new Set(deleteConfirm.ids);
+    const toDelete = items.filter((item) => ids.has(item.id));
+    const last = items.filter((item) => !ids.has(item.id)).at(-1);
+    deleteItems(id, toDelete, last ? itemPreview(last) : "");
+    clearSelection();
   };
 
   const showError = (title: string) => (error: unknown) => {
@@ -185,6 +239,30 @@ export default function ListPage() {
       title,
       error instanceof Error ? error.message : "Please try again.",
     );
+  };
+
+  /** An item as plain text, with the date and time for events. */
+  const itemText = (item: ListEntry) =>
+    item.remindAt === undefined
+      ? item.text
+      : `${item.text}\n${formatDate.eventDay(item.remindAt)} · ${formatDate.time(item.remindAt)}`;
+
+  const copySelected = () => {
+    copyText(selectedItems.map(itemText).join("\n"))
+      .then(clearSelection)
+      .catch(showError("Couldn't copy"));
+  };
+
+  const shareSelected = () => {
+    const [first] = selectedItems;
+    const share = first?.attachment
+      ? shareAttachment(first.attachment)
+      : shareText(selectedItems.map(itemText).join("\n"));
+    setSharing(true);
+    share
+      .then(clearSelection)
+      .catch(showError("Couldn't share"))
+      .finally(() => setSharing(false));
   };
 
   const onAttach = (choice: AttachChoice) => {
@@ -203,30 +281,6 @@ export default function ListPage() {
         if (files.length > 0) sendAttachments(id, files);
       })
       .catch(showError("Couldn't add the attachment"));
-  };
-
-  const createEvent = async ({
-    title,
-    when,
-    remind,
-    addToCalendar,
-  }: NewEvent) => {
-    addEvent(id, title, when.getTime(), remind);
-    if (remind && when.getTime() > Date.now()) {
-      const allowed = await requestReminderPermission().catch(() => false);
-      if (allowed) refreshReminders();
-      else {
-        Alert.alert(
-          "Reminders are off",
-          "Allow notifications for Quick List in your phone's settings to get event reminders.",
-        );
-      }
-    }
-    if (addToCalendar) {
-      addToPhoneCalendar({ title, start: when }).catch(
-        showError("Couldn't add to your calendar"),
-      );
-    }
   };
 
   const sendItem = () => {
@@ -262,6 +316,34 @@ export default function ListPage() {
             <Text style={[styles.selectionCount, { color: colors.headerText }]}>
               {selected.size}
             </Text>
+            {textOnly && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Copy text"
+                hitSlop={6}
+                onPress={copySelected}
+                style={styles.iconButton}
+              >
+                <Icon name="copy" color={colors.headerText} />
+              </Pressable>
+            )}
+            {canShare && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Share"
+                accessibilityState={{ busy: sharing }}
+                disabled={sharing}
+                hitSlop={6}
+                onPress={shareSelected}
+                style={styles.iconButton}
+              >
+                {sharing ? (
+                  <ActivityIndicator color={colors.headerText} />
+                ) : (
+                  <Icon name="share" color={colors.headerText} />
+                )}
+              </Pressable>
+            )}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Delete ${selected.size} selected items`}
@@ -271,6 +353,39 @@ export default function ListPage() {
             >
               <Icon name="delete" color={colors.headerText} />
             </Pressable>
+          </View>
+        ) : searching ? (
+          <View style={styles.headerRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close search"
+              hitSlop={12}
+              onPress={closeSearch}
+              style={styles.backButton}
+            >
+              <Icon name="back" color={colors.headerText} />
+            </Pressable>
+            <TextInput
+              accessibilityLabel="Search this list"
+              placeholder="Search…"
+              placeholderTextColor={colors.subText}
+              autoFocus
+              returnKeyType="search"
+              value={search}
+              onChangeText={setSearch}
+              style={[styles.searchInput, { color: colors.headerText }]}
+            />
+            {search.length > 0 && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Clear search"
+                hitSlop={12}
+                onPress={() => setSearch("")}
+                style={styles.iconButton}
+              >
+                <Icon name="close" color={colors.subText} />
+              </Pressable>
+            )}
           </View>
         ) : (
           <View style={styles.headerRow}>
@@ -283,25 +398,52 @@ export default function ListPage() {
             >
               <Icon name="back" color={colors.headerText} />
             </Pressable>
-            <View
-              style={[
-                styles.avatar,
-                { backgroundColor: list?.iconBackground ?? colors.inputBar },
-              ]}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint="Opens media, links and docs"
+              onPress={openMedia}
+              style={styles.headerInfo}
             >
-              <Text style={styles.avatarIcon}>{list?.icon ?? "📝"}</Text>
-            </View>
-            <View style={styles.headerText}>
-              <Text
-                numberOfLines={1}
-                style={[styles.headerTitle, { color: colors.headerText }]}
+              <View
+                style={[
+                  styles.avatar,
+                  { backgroundColor: list?.iconBackground ?? colors.inputBar },
+                ]}
               >
-                {list?.name ?? ""}
-              </Text>
-              <Text style={[styles.headerSubtitle, { color: colors.subText }]}>
-                {doneCount}/{items.length} done
-              </Text>
-            </View>
+                <Text style={styles.avatarIcon}>{list?.icon ?? "📝"}</Text>
+              </View>
+              <View style={styles.headerText}>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.headerTitle, { color: colors.headerText }]}
+                >
+                  {list?.name ?? ""}
+                </Text>
+                <Text
+                  style={[styles.headerSubtitle, { color: colors.subText }]}
+                >
+                  {doneCount}/{items.length} done
+                </Text>
+              </View>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Media, links and docs"
+              hitSlop={6}
+              onPress={openMedia}
+              style={styles.iconButton}
+            >
+              <Icon name="media" color={colors.headerText} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Search"
+              hitSlop={6}
+              onPress={() => setSearching(true)}
+              style={styles.iconButton}
+            >
+              <Icon name="search" color={colors.headerText} />
+            </Pressable>
           </View>
         )}
       </SafeAreaView>
@@ -319,7 +461,7 @@ export default function ListPage() {
             listRef.current?.scrollToEnd({ animated: true })
           }
           ListEmptyComponent={
-            loading ? undefined : (
+            loading || (searching && !query) ? undefined : (
               <View style={styles.emptyWrap}>
                 <Text
                   style={[
@@ -327,7 +469,9 @@ export default function ListPage() {
                     { backgroundColor: colors.header, color: colors.subText },
                   ]}
                 >
-                  No items yet. Type below to add one.
+                  {query
+                    ? `No items match “${search.trim()}”.`
+                    : "No items yet. Type below to add one."}
                 </Text>
               </View>
             )
@@ -490,7 +634,7 @@ export default function ListPage() {
                               { color: colors.bubbleText },
                             ]}
                           >
-                            {formatDate.dayLabel(item.remindAt!)} ·{" "}
+                            {formatDate.eventDay(item.remindAt!)} ·{" "}
                             {formatDate.time(item.remindAt!)}
                           </Text>
                           <Text
@@ -552,7 +696,7 @@ export default function ListPage() {
           edges={["bottom"]}
           style={{ backgroundColor: colors.inputBar }}
         >
-          {recording ? (
+          {searching ? null : recording ? (
             <VoiceRecorderBar
               onSend={(file) => {
                 setRecording(false);
@@ -635,10 +779,34 @@ export default function ListPage() {
       />
       <EventDialog
         visible={eventOpen}
-        onCreate={createEvent}
+        onCreate={(event) => createEvent(id, event)}
         onClose={() => setEventOpen(false)}
       />
-      <MediaViewer attachment={viewing} onClose={() => setViewing(null)} />
+      <MediaViewer
+        attachment={viewing}
+        items={media}
+        onClose={() => setViewing(null)}
+      />
+      <ConfirmDialog
+        visible={deleteConfirm.open}
+        title={
+          deleteConfirm.ids.length === 1
+            ? "Delete item?"
+            : `Delete ${deleteConfirm.ids.length} items?`
+        }
+        message={
+          deleteConfirm.withFiles
+            ? "Photos, videos, voice notes and files in them will be deleted too."
+            : undefined
+        }
+        confirmLabel="Delete"
+        danger
+        onConfirm={deleteSelected}
+        onClose={() =>
+          setDeleteConfirm((current) => ({ ...current, open: false }))
+        }
+      />
+      {eventDialogs}
     </View>
   );
 }
@@ -683,7 +851,14 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   avatarIcon: { fontSize: 20 },
+  headerInfo: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+  },
   headerText: { flex: 1, minWidth: 0 },
+  searchInput: { flex: 1, fontSize: 17, paddingVertical: 8 },
   headerTitle: { fontSize: 17, fontWeight: "600" },
   headerSubtitle: { fontSize: 13, marginTop: 1 },
   messages: {

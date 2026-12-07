@@ -38,7 +38,9 @@ function RootNavigator() {
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Protected guard={!!user}>
             <Stack.Screen name="index" />
-            <Stack.Screen name="lists/[id]" />
+            <Stack.Screen name="lists/[id]/index" />
+            <Stack.Screen name="lists/[id]/media" />
+            <Stack.Screen name="calendar" />
             <Stack.Screen name="settings" />
           </Stack.Protected>
           <Stack.Protected guard={!user}>
