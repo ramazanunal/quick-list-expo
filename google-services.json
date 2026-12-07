@@ -1,0 +1,62 @@
+{
+  "project_info": {
+    "project_number": "662063036538",
+    "project_id": "quick-list-bdde4",
+    "storage_bucket": "quick-list-bdde4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:662063036538:android:9d760df320a182be30e3c3",
+        "android_client_info": {
+          "package_name": "com.ramazz.quicklistexpo"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "662063036538-2rgi870e0ci63ujkqm7r4jno2qungogh.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ramazz.quicklistexpo",
+            "certificate_hash": "5e8f16062ea3cd2c4a0d547876baa6f38cabf625"
+          }
+        },
+        {
+          "client_id": "662063036538-s7g9qggc2ip45ase2jsubh0remvert39.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ramazz.quicklistexpo",
+            "certificate_hash": "b5e4d830fa5092a39d062844262dee76fd95b0f8"
+          }
+        },
+        {
+          "client_id": "662063036538-vbni88je3ofod76osfu6c0oig1tk7191.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBRe6FZeNG2zqgDFJjMU2_Vewr-XnIC36I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "662063036538-vbni88je3ofod76osfu6c0oig1tk7191.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "662063036538-6clbrclkvtp2u64ejj9ad8jol9hcfnkj.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.ramazz.quicklistexpo"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

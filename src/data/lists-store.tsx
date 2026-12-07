@@ -1,0 +1,838 @@
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  increment,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  updateDoc,
+  where,
+  writeBatch,
+  type DocumentData,
+  type DocumentReference,
+  type QueryDocumentSnapshot,
+  type Timestamp,
+} from "firebase/firestore";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { Alert } from "react-native";
+
+import {
+  initialGroups,
+  type Attachment,
+  type ListEntry,
+  type TodoList,
+} from "@/data/todo-lists";
+import {
+  cacheKeys,
+  readCache,
+  removeCache,
+  writeCache,
+} from "@/data/local-cache";
+import { useAuth } from "@/lib/auth-provider";
+import { db } from "@/lib/firebase";
+import { auth } from "@/lib/firebase-auth";
+import {
+  attachmentPreview,
+  deleteAttachmentFile,
+  uploadAttachment,
+  type PickedFile,
+} from "@/lib/attachments";
+import { fetchLinkPreview, firstUrl } from "@/lib/links";
+import { syncReminders, type Reminder } from "@/lib/reminders";
+
+export const ALL_GROUP = "All";
+
+export type NewList = {
+  name: string;
+  icon: string;
+  iconBackground: string;
+  group: string;
+};
+
+type Group = { id: string; name: string };
+
+/** What the home screen needs, saved on the device between launches. */
+type HomeCache = { lists: TodoList[]; groups: Group[] };
+
+type ListsStore = {
+  /** False until the first snapshot of lists and groups has arrived. */
+  ready: boolean;
+  lists: TodoList[];
+  groups: string[];
+  /** Returns an error message if the name can't be used, otherwise null. */
+  validateGroupName: (name: string, currentName?: string) => string | null;
+  saveGroup: (name: string, listIds: string[], currentName?: string) => void;
+  deleteGroup: (name: string) => void;
+  /** Adds a new list and returns its id right away (works offline). */
+  createList: (input: NewList) => string;
+  addItem: (listId: string, text: string) => void;
+  /** Uploads files and adds each as an item once uploaded (see useUploads). */
+  sendAttachments: (listId: string, files: PickedFile[]) => void;
+  /** Adds an event item at `remindAt` (ms), with a reminder if `remind`. */
+  addEvent: (
+    listId: string,
+    title: string,
+    remindAt: number,
+    remind: boolean,
+  ) => void;
+  /** Re-schedules reminders on this device, e.g. after permission is given. */
+  refreshReminders: () => void;
+  /** Every event in every list, soonest first (for the calendar). */
+  events: CalendarEvent[];
+  toggleItem: (listId: string, item: ListEntry) => void;
+  /** Fetches and saves the link preview for an item, if it needs one. */
+  ensureLinkPreview: (listId: string, item: ListEntry) => void;
+  /** Deletes lists together with all of their items and attachments. */
+  deleteLists: (listIds: string[]) => void;
+  /**
+   * Deletes the given items. `newPreview` is the preview of the latest item
+   * left in the list ("" if none), shown on the home screen.
+   */
+  deleteItems: (listId: string, items: ListEntry[], newPreview: string) => void;
+};
+
+/**
+ * An event item, mirrored in users/{uid}/events/{itemId} so the calendar
+ * and reminders can see events from every list without loading them all.
+ */
+export type CalendarEvent = {
+  itemId: string;
+  listId: string;
+  title: string;
+  /** When it happens, in ms. */
+  at: number;
+  done: boolean;
+  /** False if the user turned the reminder off. */
+  remind: boolean;
+};
+
+/** A file being uploaded; it becomes an item when the upload finishes. */
+export type Upload = {
+  id: string;
+  listId: string;
+  file: PickedFile;
+  /** 0 to 1. */
+  progress: number;
+  /** Set when the upload failed; the user can retry or dismiss it. */
+  error?: string;
+};
+
+type UploadsStore = {
+  uploads: Upload[];
+  retry: (uploadId: string) => void;
+  dismiss: (uploadId: string) => void;
+};
+
+const ListsContext = createContext<ListsStore | null>(null);
+// Separate from ListsContext so progress updates don't re-render every screen.
+const UploadsContext = createContext<UploadsStore>({
+  uploads: [],
+  retry: () => {},
+  dismiss: () => {},
+});
+
+// ---- Firestore paths -------------------------------------------------------
+
+const userDoc = (uid: string) => doc(db, "users", uid);
+const groupsCol = (uid: string) => collection(db, "users", uid, "groups");
+const listsCol = (uid: string) => collection(db, "users", uid, "lists");
+const itemsCol = (uid: string, listId: string) =>
+  collection(db, "users", uid, "lists", listId, "items");
+const eventsCol = (uid: string) => collection(db, "users", uid, "events");
+/** Before the events mirror, only active reminders were mirrored here. */
+const legacyRemindersCol = (uid: string) =>
+  collection(db, "users", uid, "reminders");
+/** Bumped when the events mirror needs rebuilding from the items. */
+const EVENTS_VERSION = 1;
+
+/** Text shown for an item in the home screen's preview of its list. */
+export function itemPreview(
+  item: Pick<ListEntry, "text" | "attachment" | "remindAt">,
+) {
+  if (item.attachment) return attachmentPreview(item.attachment);
+  if (item.remindAt) return `📅 ${item.text}`;
+  return item.text;
+}
+
+/** The latest reminders seen, so they can be re-scheduled on demand. */
+let latestReminders: Reminder[] = [];
+
+/** Reminders this device should schedule: future, not done, not muted. */
+function toReminders(events: CalendarEvent[]): Reminder[] {
+  const now = Date.now();
+  return events
+    .filter((e) => e.remind && !e.done && e.at > now)
+    .map((e) => ({
+      itemId: e.itemId,
+      listId: e.listId,
+      title: e.title,
+      remindAt: e.at,
+    }));
+}
+
+// ---- Helpers ---------------------------------------------------------------
+
+function reportError(action: string) {
+  return (error: unknown) => {
+    // Listeners still open while signing out are rejected; that is expected.
+    if (!auth.currentUser) return;
+    console.warn(`Failed to ${action}`, error);
+    Alert.alert(
+      "Something went wrong",
+      `Couldn't ${action}. Please try again.`,
+    );
+  };
+}
+
+function toDate(value: unknown) {
+  return (value as Timestamp | null | undefined)?.toDate?.() ?? new Date();
+}
+
+const SNAPSHOT = { serverTimestamps: "estimate" } as const;
+
+/** Items whose preview is being fetched or already failed this session. */
+const previewAttempts = new Set<string>();
+
+function toList(snap: QueryDocumentSnapshot<DocumentData>): TodoList {
+  const data = snap.data(SNAPSHOT);
+  return {
+    id: snap.id,
+    name: data.name ?? "",
+    category: data.group ?? "",
+    icon: data.icon ?? "📝",
+    iconBackground: data.iconBackground ?? "#E4F0FC",
+    preview: data.preview || "No items yet",
+    updatedAt: toDate(data.updatedAt).getTime(),
+    completedTasks: data.completedTasks ?? 0,
+    totalTasks: data.totalTasks ?? 0,
+  };
+}
+
+/** Gives a brand-new account the default groups, once. */
+async function seedNewUser(uid: string) {
+  const snap = await getDoc(userDoc(uid));
+  if (snap.exists()) return;
+
+  const batch = writeBatch(db);
+  batch.set(userDoc(uid), {
+    createdAt: serverTimestamp(),
+    eventsVersion: EVENTS_VERSION,
+  });
+  initialGroups.forEach((name, index) => {
+    batch.set(doc(groupsCol(uid)), {
+      name,
+      order: index,
+      createdAt: serverTimestamp(),
+    });
+  });
+  await batch.commit();
+}
+
+/**
+ * Builds the events mirror from the event items in every list, once per
+ * account (older accounts only mirrored active reminders).
+ */
+async function migrateEvents(uid: string) {
+  const user = await getDoc(userDoc(uid));
+  if (!user.exists() || (user.data().eventsVersion ?? 0) >= EVENTS_VERSION) {
+    return;
+  }
+
+  const writes: ((batch: ReturnType<typeof writeBatch>) => void)[] = [];
+  const lists = await getDocs(listsCol(uid));
+  for (const list of lists.docs) {
+    const items = await getDocs(
+      query(itemsCol(uid, list.id), where("remindAt", ">", 0)),
+    );
+    for (const item of items.docs) {
+      const data = item.data();
+      writes.push((batch) =>
+        batch.set(doc(eventsCol(uid), item.id), {
+          listId: list.id,
+          title: data.text ?? "",
+          at: data.remindAt,
+          done: !!data.done,
+          remind: !data.noReminder,
+        }),
+      );
+    }
+  }
+  const legacy = await getDocs(legacyRemindersCol(uid));
+  for (const reminder of legacy.docs) {
+    writes.push((batch) => batch.delete(reminder.ref));
+  }
+  writes.push((batch) =>
+    batch.set(userDoc(uid), { eventsVersion: EVENTS_VERSION }, { merge: true }),
+  );
+
+  // A Firestore batch holds at most 500 writes; the version is set last.
+  for (let i = 0; i < writes.length; i += 450) {
+    const batch = writeBatch(db);
+    writes.slice(i, i + 450).forEach((write) => write(batch));
+    await batch.commit();
+  }
+}
+
+/**
+ * Deletes everything stored for a user: every list with its items, the
+ * groups and the user document (settings). Used when deleting the account.
+ */
+export async function deleteUserData(uid: string) {
+  const refs: DocumentReference[] = [];
+  const lists = await getDocs(listsCol(uid));
+  for (const list of lists.docs) {
+    const items = await getDocs(itemsCol(uid, list.id));
+    refs.push(...items.docs.map((d) => d.ref), list.ref);
+  }
+  const groups = await getDocs(groupsCol(uid));
+  const events = await getDocs(eventsCol(uid));
+  const reminders = await getDocs(legacyRemindersCol(uid));
+  refs.push(
+    ...groups.docs.map((d) => d.ref),
+    ...events.docs.map((d) => d.ref),
+    ...reminders.docs.map((d) => d.ref),
+    userDoc(uid),
+  );
+
+  // A Firestore batch holds at most 500 writes.
+  for (let i = 0; i < refs.length; i += 450) {
+    const batch = writeBatch(db);
+    refs.slice(i, i + 450).forEach((ref) => batch.delete(ref));
+    await batch.commit();
+  }
+}
+
+// ---- Provider --------------------------------------------------------------
+
+export function ListsProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const uid = user?.uid ?? null;
+
+  const [lists, setLists] = useState<TodoList[]>([]);
+  const [groupDocs, setGroupDocs] = useState<Group[]>([]);
+  const [loaded, setLoaded] = useState({ lists: false, groups: false });
+  const [uploads, setUploads] = useState<Upload[]>([]);
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
+
+  // The provider is keyed by uid in the root layout, so state starts fresh
+  // for every account.
+  useEffect(() => {
+    if (!uid) return;
+
+    seedNewUser(uid)
+      .then(() => migrateEvents(uid))
+      .catch(reportError("set up your account"));
+
+    // Show the copy saved on this device right away, unless Firestore has
+    // already answered by the time it's read.
+    let live = false;
+    readCache<HomeCache>(cacheKeys.home(uid)).then((cached) => {
+      if (!cached || live) return;
+      setLists(cached.lists);
+      setGroupDocs(cached.groups);
+      setLoaded({ lists: true, groups: true });
+    });
+
+    const unsubscribeGroups = onSnapshot(
+      query(groupsCol(uid), orderBy("order")),
+      (snap) => {
+        live = true;
+        setGroupDocs(
+          snap.docs.map((d) => ({ id: d.id, name: d.data().name as string })),
+        );
+        setLoaded((current) => ({ ...current, groups: true }));
+      },
+      reportError("load your groups"),
+    );
+
+    const unsubscribeLists = onSnapshot(
+      query(listsCol(uid), orderBy("updatedAt", "desc")),
+      (snap) => {
+        live = true;
+        setLists(snap.docs.map(toList));
+        setLoaded((current) => ({ ...current, lists: true }));
+      },
+      reportError("load your lists"),
+    );
+
+    // Events sync through Firestore; each device schedules its own
+    // notifications for the ones that should remind.
+    const unsubscribeEvents = onSnapshot(
+      query(eventsCol(uid), orderBy("at")),
+      (snap) => {
+        const next = snap.docs.map((d): CalendarEvent => ({
+          itemId: d.id,
+          listId: d.data().listId as string,
+          title: d.data().title as string,
+          at: d.data().at as number,
+          done: !!d.data().done,
+          remind: d.data().remind !== false,
+        }));
+        setEvents(next);
+        latestReminders = toReminders(next);
+        syncReminders(latestReminders).catch((error) =>
+          console.warn("Failed to schedule reminders", error),
+        );
+      },
+      (error) => console.warn("Failed to load events", error),
+    );
+
+    return () => {
+      unsubscribeGroups();
+      unsubscribeLists();
+      unsubscribeEvents();
+      // Scheduled notifications stay when the app closes, so reminders
+      // still arrive; signOut() cancels them.
+      latestReminders = [];
+    };
+  }, [uid]);
+
+  // Keep the on-device copy up to date for the next launch.
+  useEffect(() => {
+    if (!uid || !loaded.lists || !loaded.groups) return;
+    writeCache(cacheKeys.home(uid), {
+      lists,
+      groups: groupDocs,
+    } satisfies HomeCache);
+  }, [uid, lists, groupDocs, loaded]);
+
+  const store = useMemo<ListsStore>(() => {
+    const groups = groupDocs.map((g) => g.name);
+
+    const requireUid = () => {
+      if (!uid) throw new Error("Not signed in");
+      return uid;
+    };
+
+    const validateGroupName = (name: string, currentName?: string) => {
+      const trimmed = name.trim();
+      if (!trimmed) return "Enter a group name.";
+      const lower = trimmed.toLowerCase();
+      if (lower === ALL_GROUP.toLowerCase()) {
+        return `"${ALL_GROUP}" is reserved.`;
+      }
+      const taken = groups.some(
+        (group) => group !== currentName && group.toLowerCase() === lower,
+      );
+      return taken ? "A group with this name already exists." : null;
+    };
+
+    const saveGroup = (
+      name: string,
+      listIds: string[],
+      currentName?: string,
+    ) => {
+      const owner = requireUid();
+      const newName = name.trim();
+      const selected = new Set(listIds);
+      const batch = writeBatch(db);
+
+      const existing = groupDocs.find((g) => g.name === currentName);
+      if (existing) {
+        batch.update(doc(groupsCol(owner), existing.id), { name: newName });
+      } else {
+        batch.set(doc(groupsCol(owner)), {
+          name: newName,
+          // Sorts after the defaults (0, 1, 2) and after older groups.
+          order: Date.now(),
+          createdAt: serverTimestamp(),
+        });
+      }
+
+      for (const list of lists) {
+        const ref = doc(listsCol(owner), list.id);
+        if (selected.has(list.id)) {
+          if (list.category !== newName) batch.update(ref, { group: newName });
+        } else if (currentName && list.category === currentName) {
+          // Lists that were taken out of this group no longer belong to any.
+          batch.update(ref, { group: "" });
+        }
+      }
+
+      batch.commit().catch(reportError("save the group"));
+    };
+
+    const deleteGroup = (name: string) => {
+      const owner = requireUid();
+      const group = groupDocs.find((g) => g.name === name);
+      if (!group) return;
+
+      const batch = writeBatch(db);
+      batch.delete(doc(groupsCol(owner), group.id));
+      for (const list of lists) {
+        if (list.category === name) {
+          batch.update(doc(listsCol(owner), list.id), { group: "" });
+        }
+      }
+      batch.commit().catch(reportError("delete the group"));
+    };
+
+    const createList = ({ name, icon, iconBackground, group }: NewList) => {
+      const owner = requireUid();
+      const ref = doc(listsCol(owner));
+      const batch = writeBatch(db);
+      batch.set(ref, {
+        name: name.trim(),
+        icon,
+        iconBackground,
+        group,
+        preview: "",
+        completedTasks: 0,
+        totalTasks: 0,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      batch.commit().catch(reportError("create the list"));
+      return ref.id;
+    };
+
+    const addItem = (listId: string, text: string) => {
+      const owner = requireUid();
+      const batch = writeBatch(db);
+      batch.set(doc(itemsCol(owner, listId)), {
+        text,
+        done: false,
+        createdAt: serverTimestamp(),
+      });
+      batch.update(doc(listsCol(owner), listId), {
+        preview: text,
+        totalTasks: increment(1),
+        updatedAt: serverTimestamp(),
+      });
+      batch.commit().catch(reportError("add the item"));
+    };
+
+    const sendAttachments = (listId: string, files: PickedFile[]) => {
+      const owner = requireUid();
+      for (const file of files) {
+        startUpload(owner, {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          listId,
+          file,
+          progress: 0,
+        });
+      }
+    };
+
+    const addEvent = (
+      listId: string,
+      title: string,
+      remindAt: number,
+      remind: boolean,
+    ) => {
+      const owner = requireUid();
+      const itemRef = doc(itemsCol(owner, listId));
+      const batch = writeBatch(db);
+      batch.set(itemRef, {
+        text: title,
+        done: false,
+        remindAt,
+        ...(remind ? {} : { noReminder: true }),
+        createdAt: serverTimestamp(),
+      });
+      batch.set(doc(eventsCol(owner), itemRef.id), {
+        listId,
+        title,
+        at: remindAt,
+        done: false,
+        remind,
+      });
+      batch.update(doc(listsCol(owner), listId), {
+        preview: itemPreview({ text: title, remindAt }),
+        totalTasks: increment(1),
+        updatedAt: serverTimestamp(),
+      });
+      batch.commit().catch(reportError("add the event"));
+    };
+
+    const refreshReminders = () => {
+      syncReminders(latestReminders).catch((error) =>
+        console.warn("Failed to schedule reminders", error),
+      );
+    };
+
+    const toggleItem = (listId: string, item: ListEntry) => {
+      const owner = requireUid();
+      const batch = writeBatch(db);
+      batch.update(doc(itemsCol(owner, listId), item.id), { done: !item.done });
+      // Done events don't remind; undoing one brings a future reminder back.
+      if (item.remindAt) {
+        batch.set(
+          doc(eventsCol(owner), item.id),
+          {
+            listId,
+            title: item.text,
+            at: item.remindAt,
+            done: !item.done,
+            remind: !item.noReminder,
+          },
+          { merge: true },
+        );
+      }
+      batch.update(doc(listsCol(owner), listId), {
+        completedTasks: increment(item.done ? -1 : 1),
+        updatedAt: serverTimestamp(),
+      });
+      batch.commit().catch(reportError("update the item"));
+    };
+
+    const ensureLinkPreview = (listId: string, item: ListEntry) => {
+      const url = firstUrl(item.text);
+      if (!url || item.link?.url === url || previewAttempts.has(item.id)) {
+        return;
+      }
+      previewAttempts.add(item.id);
+      const owner = requireUid();
+
+      fetchLinkPreview(url)
+        .then((link) =>
+          updateDoc(doc(itemsCol(owner, listId), item.id), { link }),
+        )
+        // Offline or the site refused: no preview, the link still works.
+        .catch((error) => console.warn("Link preview failed", url, error));
+    };
+
+    const deleteLists = (listIds: string[]) => {
+      const owner = requireUid();
+
+      const deleteOne = async (listId: string) => {
+        removeCache(cacheKeys.items(owner, listId));
+        // Remove the list first so it disappears from the screen right away.
+        const listBatch = writeBatch(db);
+        listBatch.delete(doc(listsCol(owner), listId));
+        const listDeleted = listBatch.commit();
+
+        // Firestore does not delete subcollections with their parent, so
+        // remove the items too, at most 450 writes per batch.
+        const [items, reminders] = await Promise.all([
+          getDocs(itemsCol(owner, listId)),
+          getDocs(query(eventsCol(owner), where("listId", "==", listId))),
+        ]);
+        deleteFilesOf(items.docs.map((d) => d.data().attachment));
+        const refs = [
+          ...items.docs.map((d) => d.ref),
+          ...reminders.docs.map((d) => d.ref),
+        ];
+        const itemBatches: Promise<void>[] = [];
+        for (let i = 0; i < refs.length; i += 450) {
+          const batch = writeBatch(db);
+          refs.slice(i, i + 450).forEach((ref) => batch.delete(ref));
+          itemBatches.push(batch.commit());
+        }
+        await Promise.all([listDeleted, ...itemBatches]);
+      };
+
+      Promise.all(listIds.map(deleteOne)).catch(
+        reportError(
+          listIds.length === 1 ? "delete the list" : "delete the lists",
+        ),
+      );
+    };
+
+    const deleteItems = (
+      listId: string,
+      items: ListEntry[],
+      newPreview: string,
+    ) => {
+      if (items.length === 0) return;
+      const owner = requireUid();
+      const doneCount = items.filter((item) => item.done).length;
+
+      deleteFilesOf(items.map((item) => item.attachment));
+
+      // A Firestore batch holds at most 500 writes. Each item may also have a
+      // reminder to delete, and the list is updated once.
+      const chunks: ListEntry[][] = [];
+      for (let i = 0; i < items.length; i += 200) {
+        chunks.push(items.slice(i, i + 200));
+      }
+
+      chunks.forEach((chunk, index) => {
+        const batch = writeBatch(db);
+        for (const item of chunk) {
+          batch.delete(doc(itemsCol(owner, listId), item.id));
+          if (item.remindAt) batch.delete(doc(eventsCol(owner), item.id));
+        }
+        if (index === 0) {
+          batch.update(doc(listsCol(owner), listId), {
+            preview: newPreview,
+            totalTasks: increment(-items.length),
+            completedTasks: increment(-doneCount),
+          });
+        }
+        batch.commit().catch(reportError("delete the items"));
+      });
+    };
+
+    return {
+      ready: loaded.lists && loaded.groups,
+      lists,
+      groups,
+      validateGroupName,
+      saveGroup,
+      deleteGroup,
+      createList,
+      addItem,
+      sendAttachments,
+      addEvent,
+      refreshReminders,
+      events,
+      toggleItem,
+      deleteItems,
+      deleteLists,
+      ensureLinkPreview,
+    };
+  }, [uid, lists, groupDocs, loaded, events]);
+
+  /** Uploads one file, then adds it to its list as an item. */
+  function startUpload(owner: string, upload: Upload) {
+    const patch = (changes: Partial<Upload>) =>
+      setUploads((current) =>
+        current.map((u) => (u.id === upload.id ? { ...u, ...changes } : u)),
+      );
+    setUploads((current) => [
+      ...current.filter((u) => u.id !== upload.id),
+      { ...upload, progress: 0, error: undefined },
+    ]);
+
+    uploadAttachment(upload.listId, upload.file, (progress) =>
+      patch({ progress }),
+    )
+      .then((attachment) => {
+        addAttachmentItem(owner, upload.listId, attachment);
+        setUploads((current) => current.filter((u) => u.id !== upload.id));
+      })
+      .catch((error) => {
+        console.warn("Upload failed", error);
+        patch({
+          error:
+            error instanceof Error && error.message.includes("100 MB")
+              ? error.message
+              : "Upload failed",
+        });
+      });
+  }
+
+  const uploadsStore = useMemo<UploadsStore>(
+    () => ({
+      uploads,
+      retry: (uploadId) => {
+        const upload = uploads.find((u) => u.id === uploadId);
+        if (upload && uid) startUpload(uid, upload);
+      },
+      dismiss: (uploadId) =>
+        setUploads((current) => current.filter((u) => u.id !== uploadId)),
+    }),
+    [uploads, uid],
+  );
+
+  return (
+    <ListsContext.Provider value={store}>
+      <UploadsContext.Provider value={uploadsStore}>
+        {children}
+      </UploadsContext.Provider>
+    </ListsContext.Provider>
+  );
+}
+
+function addAttachmentItem(
+  owner: string,
+  listId: string,
+  attachment: Attachment,
+) {
+  const batch = writeBatch(db);
+  batch.set(doc(itemsCol(owner, listId)), {
+    text: "",
+    done: false,
+    attachment,
+    createdAt: serverTimestamp(),
+  });
+  batch.update(doc(listsCol(owner), listId), {
+    preview: attachmentPreview(attachment),
+    totalTasks: increment(1),
+    updatedAt: serverTimestamp(),
+  });
+  batch.commit().catch(reportError("add the attachment"));
+}
+
+/** Deletes the stored files of attachments, in the background. */
+function deleteFilesOf(attachments: (Attachment | undefined)[]) {
+  for (const attachment of attachments) {
+    if (!attachment?.path) continue;
+    deleteAttachmentFile(attachment.path).catch((error) =>
+      console.warn("Failed to delete attachment file", error),
+    );
+  }
+}
+
+/** Uploads in progress (or failed) for one list. */
+export function useUploads(listId: string | undefined) {
+  const { uploads, retry, dismiss } = useContext(UploadsContext);
+  return {
+    uploads: uploads.filter((u) => u.listId === listId),
+    retry,
+    dismiss,
+  };
+}
+
+export function useLists() {
+  const store = useContext(ListsContext);
+  if (!store) throw new Error("useLists must be used inside <ListsProvider>");
+  return store;
+}
+
+/** Live items of one list, oldest first, like messages in a chat. */
+export function useListItems(listId: string | undefined) {
+  const { user } = useAuth();
+  const uid = user?.uid;
+  const [state, setState] = useState<{ items: ListEntry[]; loading: boolean }>({
+    items: [],
+    loading: true,
+  });
+
+  useEffect(() => {
+    if (!uid || !listId) return;
+    const key = cacheKeys.items(uid, listId);
+
+    // Show this list's items saved on the device while Firestore connects.
+    let live = false;
+    readCache<ListEntry[]>(key).then((cached) => {
+      if (cached && !live) setState({ items: cached, loading: false });
+    });
+
+    return onSnapshot(
+      query(itemsCol(uid, listId), orderBy("createdAt")),
+      (snap) => {
+        live = true;
+        const items = snap.docs.map((d): ListEntry => {
+          const data = d.data(SNAPSHOT);
+          return {
+            id: d.id,
+            text: data.text ?? "",
+            done: !!data.done,
+            createdAt: toDate(data.createdAt).getTime(),
+            link: data.link ?? undefined,
+            attachment: data.attachment ?? undefined,
+            remindAt: data.remindAt ?? undefined,
+            noReminder: data.noReminder ?? undefined,
+          };
+        });
+        setState({ items, loading: false });
+        writeCache(key, items);
+      },
+      reportError("load the items"),
+    );
+  }, [uid, listId]);
+
+  return state;
+}
