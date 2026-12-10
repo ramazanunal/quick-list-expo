@@ -14,6 +14,9 @@ const prefix = (uid: string) => `cache:v${VERSION}:${uid}:`;
 export const cacheKeys = {
   home: (uid: string) => `${prefix(uid)}home`,
   items: (uid: string, listId: string) => `${prefix(uid)}items:${listId}`,
+  settings: (uid: string) => `${prefix(uid)}settings`,
+  /** The last signed-in user's settings, for the sign-in screen's theme. */
+  lastSettings: `cache:v${VERSION}:last-settings`,
 };
 
 export async function readCache<T>(key: string): Promise<T | null> {

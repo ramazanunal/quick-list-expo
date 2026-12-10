@@ -57,7 +57,7 @@ export function PasswordInput({
         <Icon
           name={visible ? "eyeSlash" : "eye"}
           size={22}
-          color={colors.subText}
+          color={colors.icon}
         />
       </Pressable>
     </View>

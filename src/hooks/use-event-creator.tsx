@@ -17,16 +17,40 @@ import {
  * opens the phone's calendar form if asked. Render `dialogs` in the screen.
  */
 export function useEventCreator() {
-  const { addEvent, refreshReminders } = useLists();
+  const { addEvent, updateEvent, refreshReminders } = useLists();
   const [offerExactAlarms, setOfferExactAlarms] = useState(false);
 
-  const createEvent = async (
-    listId: string,
-    { title, when, remind, addToCalendar }: NewEvent,
-  ) => {
-    addEvent(listId, title, when.getTime(), remind);
+  const createEvent = (listId: string, event: NewEvent) => {
+    const { title, when, remind, remindBefore, repeat } = event;
+    addEvent(listId, title, when.getTime(), remind, remindBefore, repeat);
+    return afterSave(event);
+  };
 
-    if (remind && when.getTime() > Date.now()) {
+  const saveEvent = (listId: string, itemId: string, event: NewEvent) => {
+    const { title, when, remind, remindBefore, repeat } = event;
+    updateEvent(listId, itemId, {
+      title,
+      at: when.getTime(),
+      remind,
+      remindBefore,
+      repeat,
+    });
+    return afterSave(event);
+  };
+
+  /** Permission prompts and the phone calendar, after creating or editing. */
+  const afterSave = async ({
+    title,
+    when,
+    remind,
+    remindBefore,
+    repeat,
+    addToCalendar,
+  }: NewEvent) => {
+    if (
+      remind &&
+      (repeat || when.getTime() - remindBefore * 60_000 > Date.now())
+    ) {
       const allowed = await requestReminderPermission().catch(() => false);
       if (allowed) {
         refreshReminders();
@@ -70,5 +94,5 @@ export function useEventCreator() {
     />
   );
 
-  return { createEvent, dialogs };
+  return { createEvent, saveEvent, dialogs };
 }

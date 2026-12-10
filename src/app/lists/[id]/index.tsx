@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  type TextInputInstance,
   BackHandler,
   FlatList,
   KeyboardAvoidingView,
@@ -12,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Image } from "expo-image";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 
 import { AttachSheet, type AttachChoice } from "@/components/chat/attach-sheet";
@@ -23,7 +25,7 @@ import { MediaViewer } from "@/components/chat/media-viewer";
 import { VoiceRecorderBar } from "@/components/chat/voice-recorder";
 import { ConfirmDialog } from "@/components/ui/dialogs";
 import { Icon, type IconName } from "@/components/ui/icon";
-import { ACCENT, useWhatsAppColors } from "@/constants/whatsapp";
+import { useFontScale, useWhatsAppColors } from "@/constants/whatsapp";
 import {
   itemPreview,
   useListItems,
@@ -39,7 +41,10 @@ import {
   type PickedFile,
 } from "@/lib/attachments";
 import { useEventCreator } from "@/hooks/use-event-creator";
+import { useChatColors } from "@/lib/chat-theme";
 import { addToPhoneCalendar } from "@/lib/reminders";
+import { offsetSentence } from "@/lib/reminder-offsets";
+import { nextOccurrence, repeatLabel } from "@/lib/repeat";
 import { copyText, shareAttachment, shareText } from "@/lib/share";
 import {
   startOfDay,
@@ -94,6 +99,8 @@ function buildRows(items: ListEntry[], formatDate: DateFormatter): Row[] {
 export default function ListPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const colors = useWhatsAppColors();
+  const chat = useChatColors();
+  const fontScale = useFontScale();
   const {
     lists,
     addItem,
@@ -101,6 +108,7 @@ export default function ListPage() {
     toggleItem,
     deleteItems,
     ensureLinkPreview,
+    editItemText,
   } = useLists();
   const list = lists.find((l) => l.id === id);
   const { items, loading } = useListItems(id);
@@ -109,7 +117,12 @@ export default function ListPage() {
   const [eventOpen, setEventOpen] = useState(false);
   const [recording, setRecording] = useState(false);
   const [viewing, setViewing] = useState<Attachment | null>(null);
-  const { createEvent, dialogs: eventDialogs } = useEventCreator();
+  const { createEvent, saveEvent, dialogs: eventDialogs } = useEventCreator();
+  // The event being edited; kept while the dialog fades out.
+  const [editing, setEditing] = useState<{
+    open: boolean;
+    item?: ListEntry;
+  }>({ open: false });
   // What's being deleted is kept while the dialog fades out.
   const [deleteConfirm, setDeleteConfirm] = useState({
     open: false,
@@ -175,6 +188,21 @@ export default function ListPage() {
   );
   const doneCount = items.filter((item) => item.done).length;
   const canSend = input.trim().length > 0;
+  // One event or one text-only item can be edited.
+  const editable =
+    selectedItems.length === 1 &&
+    (selectedItems[0].remindAt !== undefined ||
+      (!selectedItems[0].attachment && selectedItems[0].text))
+      ? selectedItems[0]
+      : undefined;
+  // A text item being edited in the input bar, like WhatsApp's edit.
+  const [editingText, setEditingText] = useState<ListEntry | null>(null);
+  const inputRef = useRef<TextInputInstance>(null);
+
+  const cancelEdit = () => {
+    setEditingText(null);
+    setInput("");
+  };
 
   const clearSelection = () => setSelected(new Set());
 
@@ -245,7 +273,7 @@ export default function ListPage() {
   const itemText = (item: ListEntry) =>
     item.remindAt === undefined
       ? item.text
-      : `${item.text}\n${formatDate.eventDay(item.remindAt)} · ${formatDate.time(item.remindAt)}`;
+      : `${item.text}\n${formatDate.eventDay(item.remindAt)} · ${formatDate.time(item.remindAt)}${item.repeat ? ` · ${repeatLabel(item.repeat).toLowerCase()}` : ""}`;
 
   const copySelected = () => {
     copyText(selectedItems.map(itemText).join("\n"))
@@ -287,12 +315,28 @@ export default function ListPage() {
     const text = input.trim();
     if (!text) return;
 
+    if (editingText) {
+      if (text !== editingText.text) {
+        const isLast = items.at(-1)?.id === editingText.id;
+        editItemText(id, editingText, text, isLast ? text : undefined);
+      }
+      cancelEdit();
+      return;
+    }
     addItem(id, text);
     setInput("");
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.wallpaper }]}>
+    <View style={[styles.container, { backgroundColor: chat.wallpaper }]}>
+      {chat.wallpaperImage && (
+        <Image
+          source={chat.wallpaperImage}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          accessibilityIgnoresInvertColors
+        />
+      )}
       <Stack.Screen options={{ headerShown: false }} />
 
       <SafeAreaView
@@ -311,7 +355,7 @@ export default function ListPage() {
               onPress={clearSelection}
               style={styles.iconButton}
             >
-              <Icon name="close" color={colors.headerText} />
+              <Icon name="close" color={colors.headerIcon} />
             </Pressable>
             <Text style={[styles.selectionCount, { color: colors.headerText }]}>
               {selected.size}
@@ -324,7 +368,7 @@ export default function ListPage() {
                 onPress={copySelected}
                 style={styles.iconButton}
               >
-                <Icon name="copy" color={colors.headerText} />
+                <Icon name="copy" color={colors.headerIcon} />
               </Pressable>
             )}
             {canShare && (
@@ -340,8 +384,30 @@ export default function ListPage() {
                 {sharing ? (
                   <ActivityIndicator color={colors.headerText} />
                 ) : (
-                  <Icon name="share" color={colors.headerText} />
+                  <Icon name="share" color={colors.headerIcon} />
                 )}
+              </Pressable>
+            )}
+            {editable && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  editable.remindAt !== undefined ? "Edit event" : "Edit item"
+                }
+                hitSlop={6}
+                onPress={() => {
+                  if (editable.remindAt !== undefined) {
+                    setEditing({ open: true, item: editable });
+                  } else {
+                    setEditingText(editable);
+                    setInput(editable.text);
+                    inputRef.current?.focus();
+                  }
+                  clearSelection();
+                }}
+                style={styles.iconButton}
+              >
+                <Icon name="edit" color={colors.headerIcon} />
               </Pressable>
             )}
             <Pressable
@@ -351,7 +417,7 @@ export default function ListPage() {
               onPress={confirmDelete}
               style={styles.iconButton}
             >
-              <Icon name="delete" color={colors.headerText} />
+              <Icon name="delete" color={colors.headerIcon} />
             </Pressable>
           </View>
         ) : searching ? (
@@ -363,7 +429,7 @@ export default function ListPage() {
               onPress={closeSearch}
               style={styles.backButton}
             >
-              <Icon name="back" color={colors.headerText} />
+              <Icon name="back" color={colors.headerIcon} />
             </Pressable>
             <TextInput
               accessibilityLabel="Search this list"
@@ -383,7 +449,7 @@ export default function ListPage() {
                 onPress={() => setSearch("")}
                 style={styles.iconButton}
               >
-                <Icon name="close" color={colors.subText} />
+                <Icon name="close" color={colors.icon} />
               </Pressable>
             )}
           </View>
@@ -396,7 +462,7 @@ export default function ListPage() {
               onPress={() => router.back()}
               style={styles.backButton}
             >
-              <Icon name="back" color={colors.headerText} />
+              <Icon name="back" color={colors.headerIcon} />
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -433,7 +499,7 @@ export default function ListPage() {
               onPress={openMedia}
               style={styles.iconButton}
             >
-              <Icon name="media" color={colors.headerText} />
+              <Icon name="media" color={colors.headerIcon} />
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -442,7 +508,7 @@ export default function ListPage() {
               onPress={() => setSearching(true)}
               style={styles.iconButton}
             >
-              <Icon name="search" color={colors.headerText} />
+              <Icon name="search" color={colors.headerIcon} />
             </Pressable>
           </View>
         )}
@@ -500,21 +566,18 @@ export default function ListPage() {
                     style={[
                       styles.bubble,
                       styles.uploadBubble,
-                      { backgroundColor: colors.bubble },
+                      { backgroundColor: chat.bubble },
                     ]}
                   >
                     <View style={styles.uploadRow}>
                       <Icon
                         name={UPLOAD_ICONS[upload.file.kind]}
                         size={22}
-                        color={colors.subText}
+                        color={colors.icon}
                       />
                       <Text
                         numberOfLines={1}
-                        style={[
-                          styles.uploadName,
-                          { color: colors.bubbleText },
-                        ]}
+                        style={[styles.uploadName, { color: chat.bubbleText }]}
                       >
                         {upload.file.voice ? "Voice message" : upload.file.name}
                       </Text>
@@ -540,7 +603,7 @@ export default function ListPage() {
                           hitSlop={8}
                           onPress={() => dismiss(upload.id)}
                         >
-                          <Icon name="close" size={22} color={colors.subText} />
+                          <Icon name="close" size={22} color={colors.icon} />
                         </Pressable>
                       </View>
                     ) : (
@@ -570,8 +633,15 @@ export default function ListPage() {
             const { item } = row;
             const isSelected = selected.has(item.id);
             const isEvent = item.remindAt !== undefined;
+            // Repeating events show their next occurrence.
+            const eventAt = isEvent
+              ? item.repeat
+                ? (nextOccurrence(item.remindAt!, item.repeat, now) ??
+                  item.remindAt!)
+                : item.remindAt!
+              : 0;
             const reminding =
-              isEvent && !item.noReminder && !item.done && item.remindAt! > now;
+              isEvent && !item.noReminder && !item.done && eventAt > now;
 
             return (
               <Pressable
@@ -587,7 +657,10 @@ export default function ListPage() {
                 onPress={() => onPressItem(item)}
                 onLongPress={() => toggleSelected(item.id)}
                 delayLongPress={300}
-                style={[styles.itemRow, isSelected && styles.itemRowSelected]}
+                style={[
+                  styles.itemRow,
+                  isSelected && { backgroundColor: colors.selectedRow },
+                ]}
               >
                 {({ pressed }) => (
                   <View
@@ -595,7 +668,7 @@ export default function ListPage() {
                       styles.bubble,
                       item.link && styles.bubbleWithLink,
                       item.attachment && styles.bubbleWithMedia,
-                      { backgroundColor: colors.bubble },
+                      { backgroundColor: chat.bubble },
                       pressed && !selecting && styles.pressed,
                     ]}
                   >
@@ -615,7 +688,7 @@ export default function ListPage() {
                         onPress={() =>
                           addToPhoneCalendar({
                             title: item.text,
-                            start: new Date(item.remindAt!),
+                            start: new Date(eventAt),
                           }).catch(showError("Couldn't add to your calendar"))
                         }
                         onLongPress={() => toggleSelected(item.id)}
@@ -631,11 +704,15 @@ export default function ListPage() {
                           <Text
                             style={[
                               styles.eventWhen,
-                              { color: colors.bubbleText },
+                              { fontSize: 15 * fontScale },
+                              { color: chat.bubbleText },
                             ]}
                           >
-                            {formatDate.eventDay(item.remindAt!)} ·{" "}
-                            {formatDate.time(item.remindAt!)}
+                            {formatDate.eventDay(eventAt)} ·{" "}
+                            {formatDate.time(eventAt)}
+                            {item.repeat
+                              ? ` · ${repeatLabel(item.repeat).toLowerCase()}`
+                              : ""}
                           </Text>
                           <Text
                             style={[
@@ -643,12 +720,14 @@ export default function ListPage() {
                               { color: colors.subText },
                             ]}
                           >
-                            {reminding ? "Reminder on · " : ""}Tap to add to
-                            calendar
+                            {reminding
+                              ? `Reminder: ${offsetSentence(item.remindBefore ?? 0).toLowerCase()} · `
+                              : ""}
+                            Tap to add to calendar
                           </Text>
                         </View>
                         {reminding && (
-                          <Icon name="bell" size={18} color={colors.subText} />
+                          <Icon name="bell" size={18} color={colors.icon} />
                         )}
                       </Pressable>
                     )}
@@ -668,14 +747,23 @@ export default function ListPage() {
                         onLongPress={() => toggleSelected(item.id)}
                         style={[
                           styles.bubbleText,
-                          { color: colors.bubbleText },
+                          {
+                            fontSize: 16 * fontScale,
+                            lineHeight: 21 * fontScale,
+                          },
+                          { color: chat.bubbleText },
                           item.done && styles.doneText,
                           item.attachment && styles.mediaCaption,
                         ]}
                       />
                     ) : null}
                     <View style={styles.bubbleMeta}>
-                      <Text style={[styles.time, { color: colors.subText }]}>
+                      <Text
+                        style={[
+                          styles.time,
+                          { color: chat.bubbleMeta, fontSize: 11 * fontScale },
+                        ]}
+                      >
                         {formatDate.time(item.createdAt)}
                       </Text>
                       <Icon
@@ -709,64 +797,114 @@ export default function ListPage() {
               }}
             />
           ) : (
-            <View style={styles.inputBar}>
-              <View
-                style={[styles.inputPill, { backgroundColor: colors.input }]}
-              >
-                <TextInput
-                  accessibilityLabel="Add an item"
-                  placeholder="Add an item"
-                  placeholderTextColor={colors.subText}
-                  returnKeyType="send"
-                  submitBehavior="submit"
-                  multiline={false}
-                  value={input}
-                  onChangeText={setInput}
-                  onSubmitEditing={sendItem}
-                  style={[styles.input, { color: colors.headerText }]}
-                />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Attach"
-                  hitSlop={6}
-                  onPress={() => setAttachOpen(true)}
-                  style={styles.pillButton}
+            <View>
+              {editingText && (
+                <View
+                  style={[styles.editBanner, { backgroundColor: colors.input }]}
                 >
-                  <Icon
-                    name="attach"
-                    size={24}
-                    color={colors.subText}
-                    style={styles.attachIcon}
+                  <View
+                    style={[styles.editBar, { backgroundColor: colors.accent }]}
                   />
-                </Pressable>
-                {!canSend && (
+                  <View style={styles.editText}>
+                    <Text style={[styles.editTitle, { color: colors.accent }]}>
+                      Edit item
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.editOriginal, { color: colors.subText }]}
+                    >
+                      {editingText.text}
+                    </Text>
+                  </View>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Create event"
-                    hitSlop={6}
-                    onPress={() => setEventOpen(true)}
-                    style={styles.pillButton}
+                    accessibilityLabel="Cancel editing"
+                    hitSlop={10}
+                    onPress={cancelEdit}
                   >
-                    <Icon name="calendar" size={23} color={colors.subText} />
+                    <Icon name="close" size={22} color={colors.icon} />
                   </Pressable>
-                )}
+                </View>
+              )}
+              <View style={styles.inputBar}>
+                <View
+                  style={[styles.inputPill, { backgroundColor: colors.input }]}
+                >
+                  <TextInput
+                    ref={inputRef}
+                    accessibilityLabel={
+                      editingText ? "Edit item" : "Add an item"
+                    }
+                    placeholder={editingText ? "Edit item" : "Add an item"}
+                    placeholderTextColor={colors.subText}
+                    returnKeyType="send"
+                    submitBehavior="submit"
+                    multiline={false}
+                    value={input}
+                    onChangeText={setInput}
+                    onSubmitEditing={sendItem}
+                    style={[
+                      styles.input,
+                      { color: colors.headerText, fontSize: 16 * fontScale },
+                    ]}
+                  />
+                  {!editingText && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Attach"
+                      hitSlop={6}
+                      onPress={() => setAttachOpen(true)}
+                      style={styles.pillButton}
+                    >
+                      <Icon
+                        name="attach"
+                        size={24}
+                        color={colors.icon}
+                        style={styles.attachIcon}
+                      />
+                    </Pressable>
+                  )}
+                  {!canSend && !editingText && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Create event"
+                      hitSlop={6}
+                      onPress={() => setEventOpen(true)}
+                      style={styles.pillButton}
+                    >
+                      <Icon name="calendar" size={23} color={colors.icon} />
+                    </Pressable>
+                  )}
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    editingText
+                      ? "Save"
+                      : canSend
+                        ? "Add item"
+                        : "Record voice note"
+                  }
+                  accessibilityState={{ disabled: !!editingText && !canSend }}
+                  disabled={!!editingText && !canSend}
+                  onPress={
+                    canSend || editingText ? sendItem : () => setRecording(true)
+                  }
+                  style={({ pressed }) => [
+                    styles.sendButton,
+                    { backgroundColor: colors.accent },
+                    pressed && styles.pressed,
+                    !!editingText && !canSend && styles.disabledButton,
+                  ]}
+                >
+                  <Icon
+                    name={editingText ? "check" : canSend ? "send" : "mic"}
+                    size={22}
+                    color="#FFFFFF"
+                    style={canSend && !editingText && styles.sendIcon}
+                  />
+                </Pressable>
               </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={canSend ? "Add item" : "Record voice note"}
-                onPress={canSend ? sendItem : () => setRecording(true)}
-                style={({ pressed }) => [
-                  styles.sendButton,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Icon
-                  name={canSend ? "send" : "mic"}
-                  size={22}
-                  color="#FFFFFF"
-                  style={canSend && styles.sendIcon}
-                />
-              </Pressable>
             </View>
           )}
         </SafeAreaView>
@@ -781,6 +919,22 @@ export default function ListPage() {
         visible={eventOpen}
         onCreate={(event) => createEvent(id, event)}
         onClose={() => setEventOpen(false)}
+      />
+      <EventDialog
+        visible={editing.open}
+        editing={
+          editing.item && {
+            title: editing.item.text,
+            at: editing.item.remindAt ?? now,
+            remind: !editing.item.noReminder,
+            remindBefore: editing.item.remindBefore ?? 0,
+            repeat: editing.item.repeat,
+          }
+        }
+        onCreate={(event) =>
+          editing.item && saveEvent(id, editing.item.id, event)
+        }
+        onClose={() => setEditing((current) => ({ ...current, open: false }))}
       />
       <MediaViewer
         attachment={viewing}
@@ -851,6 +1005,22 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   avatarIcon: { fontSize: 20 },
+  editBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginHorizontal: 8,
+    marginTop: 6,
+    paddingVertical: 6,
+    paddingRight: 12,
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  editBar: { width: 4, alignSelf: "stretch", borderRadius: 2 },
+  editText: { flex: 1, minWidth: 0 },
+  editTitle: { fontSize: 13, fontWeight: "600" },
+  editOriginal: { fontSize: 14, marginTop: 1 },
+  disabledButton: { opacity: 0.5 },
   headerInfo: {
     flex: 1,
     minWidth: 0,
@@ -881,9 +1051,6 @@ const styles = StyleSheet.create({
     // Full-width row so the selection highlight spans the screen.
     paddingHorizontal: 10,
     paddingVertical: 3,
-  },
-  itemRowSelected: {
-    backgroundColor: "rgba(37, 211, 102, 0.22)",
   },
   bubble: {
     alignSelf: "flex-end",
@@ -995,7 +1162,6 @@ const styles = StyleSheet.create({
     marginLeft: 6,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: ACCENT,
   },
   sendIcon: {
     marginLeft: 2,

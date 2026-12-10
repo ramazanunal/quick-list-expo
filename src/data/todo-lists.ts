@@ -1,4 +1,5 @@
 import type { LinkPreview } from "@/lib/links";
+import type { Repeat } from "@/lib/repeat";
 
 export type TodoList = {
   id: string;
@@ -28,6 +29,10 @@ export type ListEntry = {
   remindAt?: number;
   /** For events: true if the user turned the reminder off. */
   noReminder?: boolean;
+  /** For events: minutes before remindAt that the reminder fires. */
+  remindBefore?: number;
+  /** For events: how it repeats, starting at remindAt. */
+  repeat?: Repeat;
 };
 
 export type AttachmentKind = "image" | "video" | "audio" | "file";

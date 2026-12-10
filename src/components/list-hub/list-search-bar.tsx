@@ -13,7 +13,7 @@ export function ListSearchBar({ value, onChangeText }: ListSearchBarProps) {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.search }]}>
-      <Icon name="search" size={20} color={colors.subText} />
+      <Icon name="search" size={20} color={colors.icon} />
       <TextInput
         accessibilityLabel="Search lists"
         placeholder="Search"
@@ -31,7 +31,7 @@ export function ListSearchBar({ value, onChangeText }: ListSearchBarProps) {
           onPress={() => onChangeText("")}
           style={styles.clearButton}
         >
-          <Icon name="close" size={18} color={colors.subText} />
+          <Icon name="close" size={18} color={colors.icon} />
         </Pressable>
       )}
     </View>

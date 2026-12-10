@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon } from "@/components/ui/icon";
-import { useWhatsAppColors } from "@/constants/whatsapp";
+import { useFontScale, useWhatsAppColors } from "@/constants/whatsapp";
 import { useDateFormatter } from "@/lib/date-format";
 import type { TodoList } from "@/data/todo-lists";
 
@@ -21,6 +21,7 @@ export function ListItem({
   ...list
 }: ListItemProps) {
   const colors = useWhatsAppColors();
+  const fontScale = useFontScale();
   const formatDate = useDateFormatter();
   const remaining = list.totalTasks - list.completedTasks;
   const allDone = remaining === 0;
@@ -72,7 +73,14 @@ export function ListItem({
             <View style={styles.line}>
               <Text
                 numberOfLines={1}
-                style={[styles.name, { color: colors.headerText }]}
+                style={[
+                  styles.name,
+                  {
+                    color: colors.headerText,
+                    fontSize: 17 * fontScale,
+                    lineHeight: 22 * fontScale,
+                  },
+                ]}
               >
                 {list.name}
               </Text>
@@ -90,7 +98,14 @@ export function ListItem({
               />
               <Text
                 numberOfLines={1}
-                style={[styles.preview, { color: colors.subText }]}
+                style={[
+                  styles.preview,
+                  {
+                    color: colors.subText,
+                    fontSize: 15 * fontScale,
+                    lineHeight: 20 * fontScale,
+                  },
+                ]}
               >
                 {list.preview}
               </Text>

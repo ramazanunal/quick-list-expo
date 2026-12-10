@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -49,6 +50,7 @@ import {
 } from "@/lib/attachments";
 import { fetchLinkPreview, firstUrl } from "@/lib/links";
 import { syncReminders, type Reminder } from "@/lib/reminders";
+import { occurrences, type Repeat } from "@/lib/repeat";
 
 export const ALL_GROUP = "All";
 
@@ -84,6 +86,31 @@ type ListsStore = {
     title: string,
     remindAt: number,
     remind: boolean,
+    /** Minutes before the event to remind (0 = at the event). */
+    remindBefore: number,
+    repeat?: Repeat,
+  ) => void;
+  /**
+   * Changes a text item's text. Pass `preview` when it's the list's last
+   * item, so the home screen shows the new text.
+   */
+  editItemText: (
+    listId: string,
+    item: ListEntry,
+    text: string,
+    preview?: string,
+  ) => void;
+  /** Changes an event's title, time or reminder. */
+  updateEvent: (
+    listId: string,
+    itemId: string,
+    changes: {
+      title: string;
+      at: number;
+      remind: boolean;
+      remindBefore: number;
+      repeat?: Repeat;
+    },
   ) => void;
   /** Re-schedules reminders on this device, e.g. after permission is given. */
   refreshReminders: () => void;
@@ -114,6 +141,10 @@ export type CalendarEvent = {
   done: boolean;
   /** False if the user turned the reminder off. */
   remind: boolean;
+  /** Minutes before `at` that the reminder fires (0 = at the event). */
+  remindBefore: number;
+  /** How it repeats; `at` is then the first occurrence. */
+  repeat?: Repeat;
 };
 
 /** A file being uploaded; it becomes an item when the upload finishes. */
@@ -170,14 +201,28 @@ let latestReminders: Reminder[] = [];
 /** Reminders this device should schedule: future, not done, not muted. */
 function toReminders(events: CalendarEvent[]): Reminder[] {
   const now = Date.now();
-  return events
-    .filter((e) => e.remind && !e.done && e.at > now)
-    .map((e) => ({
-      itemId: e.itemId,
-      listId: e.listId,
-      title: e.title,
-      remindAt: e.at,
-    }));
+  return (
+    events
+      .filter((e) => e.remind && !e.done)
+      .flatMap((e) => {
+        const before = e.remindBefore * 60_000;
+        // Occurrences whose reminder is still ahead; a few per repeating event.
+        return occurrences(e.at, e.repeat, now + before + 1, Infinity, 10).map(
+          (at): Reminder => ({
+            itemId: e.itemId,
+            listId: e.listId,
+            title: e.title,
+            remindAt: at - before,
+            minutesBefore: e.remindBefore,
+            occurrence: at,
+          }),
+        );
+      })
+      .sort((a, b) => a.remindAt - b.remindAt)
+      // iOS keeps at most 64 scheduled notifications per app. The rest are
+      // scheduled later, each time the app opens and events sync.
+      .slice(0, 60)
+  );
 }
 
 // ---- Helpers ---------------------------------------------------------------
@@ -377,6 +422,8 @@ export function ListsProvider({ children }: { children: ReactNode }) {
           at: d.data().at as number,
           done: !!d.data().done,
           remind: d.data().remind !== false,
+          remindBefore: (d.data().remindBefore as number | undefined) ?? 0,
+          repeat: (d.data().repeat as Repeat | undefined) ?? undefined,
         }));
         setEvents(next);
         latestReminders = toReminders(next);
@@ -529,6 +576,8 @@ export function ListsProvider({ children }: { children: ReactNode }) {
       title: string,
       remindAt: number,
       remind: boolean,
+      remindBefore: number,
+      repeat?: Repeat,
     ) => {
       const owner = requireUid();
       const itemRef = doc(itemsCol(owner, listId));
@@ -538,6 +587,8 @@ export function ListsProvider({ children }: { children: ReactNode }) {
         done: false,
         remindAt,
         ...(remind ? {} : { noReminder: true }),
+        ...(remind && remindBefore ? { remindBefore } : {}),
+        ...(repeat ? { repeat } : {}),
         createdAt: serverTimestamp(),
       });
       batch.set(doc(eventsCol(owner), itemRef.id), {
@@ -546,6 +597,8 @@ export function ListsProvider({ children }: { children: ReactNode }) {
         at: remindAt,
         done: false,
         remind,
+        remindBefore: remind ? remindBefore : 0,
+        ...(repeat ? { repeat } : {}),
       });
       batch.update(doc(listsCol(owner), listId), {
         preview: itemPreview({ text: title, remindAt }),
@@ -553,6 +606,63 @@ export function ListsProvider({ children }: { children: ReactNode }) {
         updatedAt: serverTimestamp(),
       });
       batch.commit().catch(reportError("add the event"));
+    };
+
+    const editItemText: ListsStore["editItemText"] = (
+      listId,
+      item,
+      text,
+      preview,
+    ) => {
+      const owner = requireUid();
+      const batch = writeBatch(db);
+      const linkChanged = item.link && item.link.url !== firstUrl(text);
+      batch.update(doc(itemsCol(owner, listId), item.id), {
+        text,
+        // A different (or removed) link needs a new preview.
+        ...(linkChanged ? { link: deleteField() } : {}),
+      });
+      previewAttempts.delete(item.id);
+      if (preview !== undefined) {
+        batch.update(doc(listsCol(owner), listId), {
+          preview,
+          updatedAt: serverTimestamp(),
+        });
+      }
+      batch.commit().catch(reportError("edit the item"));
+    };
+
+    const updateEvent: ListsStore["updateEvent"] = (
+      listId,
+      itemId,
+      { title, at, remind, remindBefore, repeat },
+    ) => {
+      const owner = requireUid();
+      const batch = writeBatch(db);
+      batch.update(doc(itemsCol(owner, listId), itemId), {
+        text: title,
+        remindAt: at,
+        noReminder: remind ? deleteField() : true,
+        remindBefore: remind && remindBefore ? remindBefore : deleteField(),
+        repeat: repeat ?? deleteField(),
+      });
+      // The events listener re-schedules this device's notifications.
+      batch.set(
+        doc(eventsCol(owner), itemId),
+        {
+          listId,
+          title,
+          at,
+          remind,
+          remindBefore: remind ? remindBefore : 0,
+          repeat: repeat ?? deleteField(),
+        },
+        { merge: true },
+      );
+      batch.update(doc(listsCol(owner), listId), {
+        updatedAt: serverTimestamp(),
+      });
+      batch.commit().catch(reportError("save the event"));
     };
 
     const refreshReminders = () => {
@@ -685,6 +795,8 @@ export function ListsProvider({ children }: { children: ReactNode }) {
       addItem,
       sendAttachments,
       addEvent,
+      editItemText,
+      updateEvent,
       refreshReminders,
       events,
       toggleItem,
@@ -825,6 +937,8 @@ export function useListItems(listId: string | undefined) {
             attachment: data.attachment ?? undefined,
             remindAt: data.remindAt ?? undefined,
             noReminder: data.noReminder ?? undefined,
+            remindBefore: data.remindBefore ?? undefined,
+            repeat: data.repeat ?? undefined,
           };
         });
         setState({ items, loading: false });

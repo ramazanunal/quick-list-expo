@@ -67,7 +67,7 @@ export default function ListMediaPage() {
   const empty = (icon: IconName, text: string) =>
     loading ? undefined : (
       <View style={styles.empty}>
-        <Icon name={icon} size={36} color={colors.subText} />
+        <Icon name={icon} size={36} color={colors.icon} />
         <Text style={[styles.emptyText, { color: colors.subText }]}>
           {text}
         </Text>
@@ -236,7 +236,7 @@ export default function ListMediaPage() {
                     accessibilityIgnoresInvertColors
                   />
                 ) : (
-                  <Icon name="globe" size={22} color={colors.subText} />
+                  <Icon name="globe" size={22} color={colors.icon} />
                 )}
               </View>
               <View style={styles.grow}>

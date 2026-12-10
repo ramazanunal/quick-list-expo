@@ -1,13 +1,13 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect } from "react";
 import { useColorScheme } from "react-native";
 
+import { ReminderAlert } from "@/components/reminder-alert";
 import { ListsProvider } from "@/data/lists-store";
 import { AuthProvider, useAuth } from "@/lib/auth-provider";
 import { SettingsProvider } from "@/lib/settings-provider";
 
-// Keep the splash screen up until we know whether someone is signed in.
+// Keep the splash screen up until we know who is signed in and their theme.
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
@@ -25,10 +25,7 @@ export default function RootLayout() {
 function RootNavigator() {
   const { user, initializing } = useAuth();
 
-  useEffect(() => {
-    if (!initializing) SplashScreen.hide();
-  }, [initializing]);
-
+  // The splash screen stays up until SettingsProvider has the user's theme.
   if (initializing) return null;
 
   return (
@@ -47,6 +44,7 @@ function RootNavigator() {
             <Stack.Screen name="sign-in" />
           </Stack.Protected>
         </Stack>
+        {user && <ReminderAlert />}
       </ListsProvider>
     </SettingsProvider>
   );

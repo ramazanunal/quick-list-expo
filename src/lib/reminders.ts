@@ -2,27 +2,239 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Calendar from "expo-calendar";
 import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
+import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
+
+import { AlarmSound, type DeviceSound } from "@/modules/alarm-sound/src";
+import { offsetLabel } from "@/lib/reminder-offsets";
 
 /** One event reminder, mirrored in users/{uid}/reminders/{itemId}. */
 export type Reminder = {
   itemId: string;
   listId: string;
   title: string;
+  /** When the notification fires, in ms. */
   remindAt: number;
+  /** How many minutes before the event that is (0 = at the event). */
+  minutesBefore: number;
+  /** When this occurrence of the event happens (repeating events have many). */
+  occurrence: number;
 };
 
-const CHANNEL_ID = "reminders";
 const ID_PREFIX = "reminder-";
+const SNOOZE_PREFIX = "snooze-";
 
-// Show reminders as banners even while the app is open.
+/** The user's notification settings (Settings → Notifications). */
+export type ReminderPrefs = {
+  enabled: boolean;
+  sound: boolean;
+  vibrate: boolean;
+  /** Show a full-page alert instead of a banner (in the app). */
+  fullScreen: boolean;
+};
+
+let prefs: ReminderPrefs = {
+  enabled: true,
+  sound: true,
+  vibrate: true,
+  fullScreen: false,
+};
+/** The last reminders synced, so a settings change can reschedule them. */
+let latest: Reminder[] | null = null;
+
+export function getReminderPrefs() {
+  return prefs;
+}
+
+/** Applies new notification settings, rescheduling reminders to match. */
+export function setReminderPrefs(next: ReminderPrefs) {
+  if (
+    next.enabled === prefs.enabled &&
+    next.sound === prefs.sound &&
+    next.vibrate === prefs.vibrate &&
+    next.fullScreen === prefs.fullScreen
+  ) {
+    return;
+  }
+  prefs = next;
+  if (latest) {
+    syncReminders(latest).catch((error) =>
+      console.warn("Failed to reschedule reminders", error),
+    );
+  }
+}
+
+/**
+ * Android fixes sound and vibration per channel once it's created, so each
+ * combination gets its own channel; reminders use the one matching prefs.
+ */
+const CHANNELS = [
+  {
+    id: "event-reminders",
+    name: "Event reminders",
+    sound: true,
+    vibrate: true,
+  },
+  {
+    id: "event-reminders-sound",
+    name: "Event reminders (no vibration)",
+    sound: true,
+    vibrate: false,
+  },
+  {
+    id: "event-reminders-vibrate",
+    name: "Event reminders (vibrate only)",
+    sound: false,
+    vibrate: true,
+  },
+  {
+    id: "event-reminders-quiet",
+    name: "Event reminders (silent)",
+    sound: false,
+    vibrate: false,
+  },
+];
+
+const OLD_CHANNELS = [
+  "reminders",
+  "reminders-sound",
+  "reminders-vibrate",
+  "reminders-quiet",
+];
+
+// ---- Sound from the phone (Android) ---------------------------------------
+// Kept on this device only: sound URIs differ from phone to phone.
+
+const SOUND_KEY = "reminder-sound";
+const CUSTOM_PREFIX = "event-reminders-alarm-";
+let deviceSound: DeviceSound | null = null;
+const soundListeners = new Set<() => void>();
+
+AsyncStorage.getItem(SOUND_KEY)
+  .then((stored) => {
+    if (!stored) return;
+    deviceSound = JSON.parse(stored) as DeviceSound;
+    soundListeners.forEach((listener) => listener());
+    if (latest) syncReminders(latest).catch(() => {});
+  })
+  .catch(() => {});
+
+/** The phone sound chosen for reminders, or null for the default sound. */
+export function useReminderSound() {
+  return useSyncExternalStore(
+    (listener) => {
+      soundListeners.add(listener);
+      return () => soundListeners.delete(listener);
+    },
+    () => deviceSound,
+  );
+}
+
+export function getReminderSound() {
+  return deviceSound;
+}
+
+/** True where the phone's own sounds can be used (Android, new builds). */
+export const canUseDeviceSounds = Platform.OS === "android" && !!AlarmSound;
+
+export async function setReminderSound(sound: DeviceSound | null) {
+  deviceSound = sound;
+  soundListeners.forEach((listener) => listener());
+  if (sound) await AsyncStorage.setItem(SOUND_KEY, JSON.stringify(sound));
+  else await AsyncStorage.removeItem(SOUND_KEY);
+  if (latest) await syncReminders(latest);
+}
+
+/** A short stable id for a sound URI, for its channel's name. */
+function hashUri(uri: string) {
+  let hash = 0;
+  for (const char of uri) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+  return (hash >>> 0).toString(36);
+}
+
+let customChannel: string | null = null;
+
+/**
+ * The channel playing the chosen phone sound, created when first needed.
+ * Older ones (other sounds) are deleted, since a channel's sound is fixed.
+ */
+async function ensureCustomChannel(sound: DeviceSound, vibrate: boolean) {
+  const id = `${CUSTOM_PREFIX}${hashUri(sound.uri)}-${vibrate ? "v" : "q"}`;
+  if (customChannel === id) return id;
+  await AlarmSound!.createChannel(
+    id,
+    `Event reminders (${sound.title})`,
+    sound.uri,
+    vibrate,
+  );
+  const channels = await Notifications.getNotificationChannelsAsync();
+  await Promise.all(
+    channels
+      .filter((c) => c.id.startsWith(CUSTOM_PREFIX) && c.id !== id)
+      .map((c) => Notifications.deleteNotificationChannelAsync(c.id)),
+  );
+  customChannel = id;
+  return id;
+}
+
+/** The channel for reminders with the current settings. */
+async function channelFor(prefs: ReminderPrefs) {
+  if (prefs.sound && deviceSound && canUseDeviceSounds) {
+    try {
+      return await ensureCustomChannel(deviceSound, prefs.vibrate);
+    } catch (error) {
+      console.warn("Couldn't use the chosen sound", error);
+    }
+  }
+  return channelId(prefs);
+}
+
+function channelId({ sound, vibrate }: ReminderPrefs) {
+  return CHANNELS.find((c) => c.sound === sound && c.vibrate === vibrate)!.id;
+}
+
+/** Data on each reminder notification, read when it fires or is tapped. */
+export type ReminderData = {
+  kind: "reminder";
+  listId: string;
+  itemId: string;
+  title: string;
+  minutesBefore: number;
+  occurrence: number;
+  /** Open the full-page alert when tapped (the setting when scheduled). */
+  fullScreen: boolean;
+};
+
+export function reminderData(data: unknown): ReminderData | null {
+  const value = data as Partial<ReminderData> | undefined;
+  return value?.kind === "reminder" && value.listId && value.itemId
+    ? (value as ReminderData)
+    : null;
+}
+
+/** `live`: it just fired (the alert plays the alarm sound until answered). */
+type AlertListener = (reminder: ReminderData, live: boolean) => void;
+let alertListener: AlertListener | null = null;
+
+/** The full-page alert registers here to be shown while the app is open. */
+export function onReminderAlert(listener: AlertListener | null) {
+  alertListener = listener;
+}
+
+// While the app is open: a banner, or the full-page alert if chosen.
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
+  handleNotification: async (notification) => {
+    const reminder = reminderData(notification.request.content.data);
+    const fullPage = !!reminder && prefs.fullScreen && !!alertListener;
+    if (fullPage) alertListener!(reminder!, true);
+    return {
+      shouldShowBanner: !fullPage,
+      shouldShowList: true,
+      // The full-page alert plays the alarm sound itself, on repeat.
+      shouldPlaySound: prefs.sound && !(fullPage && canUseDeviceSounds),
+      shouldSetBadge: false,
+    };
+  },
 });
 
 let channelReady: Promise<unknown> | null = null;
@@ -30,11 +242,25 @@ let channelReady: Promise<unknown> | null = null;
 /** Android needs a channel before it can show (or ask about) notifications. */
 function ensureChannel() {
   if (Platform.OS !== "android") return Promise.resolve();
-  channelReady ??= Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-    name: "Event reminders",
-    importance: AndroidImportance.HIGH,
-    vibrationPattern: [0, 250, 250, 250],
-  });
+  channelReady ??= Promise.all([
+    ...CHANNELS.map((channel) =>
+      Notifications.setNotificationChannelAsync(channel.id, {
+        name: channel.name,
+        importance: AndroidImportance.HIGH,
+        // Leaving sound out uses the phone's default sound; null is silent.
+        // (A string would name a custom sound file bundled with the app.)
+        ...(channel.sound ? {} : { sound: null }),
+        enableVibrate: channel.vibrate,
+        vibrationPattern: channel.vibrate ? [0, 400, 200, 400] : null,
+      }),
+    ),
+    // Earlier channels; Android keeps a channel's sound once created, so
+    // these were replaced rather than changed. Reminders are rescheduled on
+    // the new channels when they sync.
+    ...OLD_CHANNELS.map((id) =>
+      Notifications.deleteNotificationChannelAsync(id).catch(() => {}),
+    ),
+  ]);
   return channelReady;
 }
 
@@ -77,6 +303,7 @@ export async function requestExactAlarms() {
  * Reminders sync through Firestore, so every signed-in device gets them.
  */
 export async function syncReminders(reminders: Reminder[]) {
+  latest = reminders;
   if (Platform.OS === "web") return;
   const permission = await Notifications.getPermissionsAsync();
   if (!permission.granted) return;
@@ -91,35 +318,79 @@ export async function syncReminders(reminders: Reminder[]) {
       ),
   );
 
+  if (!prefs.enabled) return;
+  const channel = await channelFor(prefs);
   const now = Date.now();
   await Promise.all(
     reminders
       .filter((reminder) => reminder.remindAt > now)
       .map((reminder) =>
         Notifications.scheduleNotificationAsync({
-          identifier: ID_PREFIX + reminder.itemId,
+          identifier: `${ID_PREFIX}${reminder.itemId}-${reminder.occurrence}`,
           content: {
             title: reminder.title,
-            body: "Event reminder · Quick List",
-            data: { listId: reminder.listId, itemId: reminder.itemId },
+            body:
+              reminder.minutesBefore === 0
+                ? "Starting now · Quick List"
+                : `Starts in ${offsetLabel(reminder.minutesBefore)} · Quick List`,
+            sound: prefs.sound,
+            data: {
+              kind: "reminder",
+              listId: reminder.listId,
+              itemId: reminder.itemId,
+              title: reminder.title,
+              minutesBefore: reminder.minutesBefore,
+              occurrence: reminder.occurrence,
+              fullScreen: prefs.fullScreen,
+            } satisfies ReminderData,
           },
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
             date: reminder.remindAt,
-            channelId: CHANNEL_ID,
+            channelId: channel,
           },
         }),
       ),
   );
 }
 
+/** Reminds again in `minutes`, e.g. from the full-page alert's Snooze. */
+export async function snoozeReminder(reminder: ReminderData, minutes: number) {
+  if (Platform.OS === "web") return;
+  await ensureChannel();
+  const channel = await channelFor(prefs);
+  await Notifications.scheduleNotificationAsync({
+    // Not "reminder-…", so syncing reminders leaves snoozes alone.
+    identifier: `${SNOOZE_PREFIX}${reminder.itemId}-${Date.now()}`,
+    content: {
+      title: reminder.title,
+      body: `Snoozed reminder · Quick List`,
+      sound: prefs.sound,
+      data: {
+        ...reminder,
+        fullScreen: prefs.fullScreen,
+      } satisfies ReminderData,
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: Date.now() + minutes * 60_000,
+      channelId: channel,
+    },
+  });
+}
+
 /** Cancels every reminder on this device, e.g. when signing out. */
 export async function cancelAllReminders() {
+  latest = null;
   if (Platform.OS === "web") return;
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   await Promise.all(
     scheduled
-      .filter((request) => request.identifier.startsWith(ID_PREFIX))
+      .filter(
+        (request) =>
+          request.identifier.startsWith(ID_PREFIX) ||
+          request.identifier.startsWith(SNOOZE_PREFIX),
+      )
       .map((request) =>
         Notifications.cancelScheduledNotificationAsync(request.identifier),
       ),

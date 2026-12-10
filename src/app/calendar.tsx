@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Pressable,
@@ -21,8 +21,16 @@ import { useLists, type CalendarEvent } from "@/data/lists-store";
 import { useEventCreator } from "@/hooks/use-event-creator";
 import { startOfDay, useDateFormatter } from "@/lib/date-format";
 import { useDeviceDateSettings } from "@/lib/device-locale";
+import { occurrences } from "@/lib/repeat";
 
 type Tab = "calendar" | "events";
+
+/** One occurrence of an event; repeating events have many. */
+type Occurrence = CalendarEvent & { startAt: number };
+
+const DAY = 86_400_000;
+/** How far the Events tab looks ahead and back for repeating events. */
+const EVENTS_WINDOW = 90 * DAY;
 type EventsFilter = "upcoming" | "past";
 
 export default function CalendarScreen() {
@@ -32,7 +40,12 @@ export default function CalendarScreen() {
   const { events, lists } = useLists();
   const [tab, setTab] = useState<Tab>("calendar");
   const insets = useSafeAreaInsets();
-  const { createEvent, dialogs } = useEventCreator();
+  const { createEvent, saveEvent, dialogs } = useEventCreator();
+  // The event being edited; kept while the dialog fades out.
+  const [editing, setEditing] = useState<{
+    open: boolean;
+    event?: Occurrence;
+  }>({ open: false });
   // Day the new-event dialog starts on; undefined starts at the next hour.
   const [creating, setCreating] = useState<{ open: boolean; day?: number }>({
     open: false,
@@ -61,9 +74,41 @@ export default function CalendarScreen() {
     [events, listsById],
   );
 
+  /** Occurrences in [from, to), soonest first. */
+  const expand = useCallback(
+    (
+      from: (event: CalendarEvent) => number,
+      to: (event: CalendarEvent) => number,
+      limit?: number,
+    ) =>
+      visibleEvents
+        .flatMap((event) =>
+          occurrences(
+            event.at,
+            event.repeat,
+            from(event),
+            to(event),
+            limit,
+          ).map((at): Occurrence => ({ ...event, at, startAt: event.at })),
+        )
+        .sort((a, b) => a.at - b.at),
+    [visibleEvents],
+  );
+
   const marks = useMemo<DayMarks>(() => {
     const map: DayMarks = new Map();
-    for (const event of visibleEvents) {
+    // The shown month plus the grey days of the weeks around it.
+    const shown = new Date(month);
+    const from = new Date(shown.getFullYear(), shown.getMonth(), -7).getTime();
+    const to = new Date(
+      shown.getFullYear(),
+      shown.getMonth() + 1,
+      14,
+    ).getTime();
+    for (const event of expand(
+      () => from,
+      () => to,
+    )) {
       const day = startOfDay(event.at);
       const mark = map.get(day) ?? { count: 0, allDone: true };
       map.set(day, {
@@ -72,24 +117,50 @@ export default function CalendarScreen() {
       });
     }
     return map;
-  }, [visibleEvents]);
+  }, [expand, month]);
 
-  const dayEvents = visibleEvents.filter(
-    (event) => startOfDay(event.at) === selectedDay,
-  );
+  const dayEvents = useMemo(() => {
+    const end = new Date(selectedDay);
+    end.setDate(end.getDate() + 1);
+    return expand(
+      () => selectedDay,
+      () => end.getTime(),
+    );
+  }, [expand, selectedDay]);
 
   const sections = useMemo(() => {
     const upcoming = filter === "upcoming";
-    const chosen = visibleEvents
-      .filter((event) => (upcoming ? event.at >= today : event.at < today))
-      .sort((a, b) => (upcoming ? a.at - b.at : b.at - a.at));
-    const byDay = new Map<number, CalendarEvent[]>();
+    // One-time events show however far away they are; repeating ones show
+    // their occurrences within EVENTS_WINDOW.
+    const chosen = upcoming
+      ? expand(
+          () => now + 1,
+          (e) => (e.repeat ? now + EVENTS_WINDOW : Infinity),
+          30,
+        )
+      : expand(
+          (e) => (e.repeat ? now - EVENTS_WINDOW : -Infinity),
+          () => now + 1,
+        )
+          .reverse()
+          .filter(
+            // Keep the 30 most recent past occurrences of each event.
+            (() => {
+              const seen = new Map<string, number>();
+              return (event: Occurrence) => {
+                const count = (seen.get(event.itemId) ?? 0) + 1;
+                seen.set(event.itemId, count);
+                return count <= 30;
+              };
+            })(),
+          );
+    const byDay = new Map<number, Occurrence[]>();
     for (const event of chosen) {
       const day = startOfDay(event.at);
       byDay.set(day, [...(byDay.get(day) ?? []), event]);
     }
     return [...byDay].map(([day, data]) => ({ day, data }));
-  }, [visibleEvents, filter, today]);
+  }, [expand, filter, now]);
 
   const openList = (listId: string) =>
     router.push({ pathname: "/lists/[id]", params: { id: listId } });
@@ -153,16 +224,33 @@ export default function CalendarScreen() {
           {dayEvents.length === 0 ? (
             <EmptyState text="No events on this day." />
           ) : (
-            dayEvents.map((event) => (
-              <EventRow
-                key={event.itemId}
-                event={event}
-                list={listsById.get(event.listId)}
-                now={now}
-                formatDate={formatDate}
-                onPress={() => openList(event.listId)}
-              />
-            ))
+            // Upcoming first, then the ones whose time has passed.
+            [
+              { label: "Upcoming", data: dayEvents.filter((e) => e.at > now) },
+              { label: "Past", data: dayEvents.filter((e) => e.at <= now) },
+            ]
+              .filter((group) => group.data.length > 0)
+              .map((group) => (
+                <View key={group.label}>
+                  <Text
+                    accessibilityRole="header"
+                    style={[styles.groupLabel, { color: colors.subText }]}
+                  >
+                    {group.label.toUpperCase()}
+                  </Text>
+                  {group.data.map((event) => (
+                    <EventRow
+                      key={`${event.itemId}-${event.at}`}
+                      event={event}
+                      list={listsById.get(event.listId)}
+                      now={now}
+                      formatDate={formatDate}
+                      onPress={() => openList(event.listId)}
+                      onLongPress={() => setEditing({ open: true, event })}
+                    />
+                  ))}
+                </View>
+              ))
           )}
 
           <Pressable
@@ -184,7 +272,7 @@ export default function CalendarScreen() {
       ) : (
         <SectionList
           sections={sections}
-          keyExtractor={(event) => event.itemId}
+          keyExtractor={(event) => `${event.itemId}-${event.at}`}
           contentContainerStyle={styles.scroll}
           stickySectionHeadersEnabled
           ListHeaderComponent={
@@ -244,13 +332,14 @@ export default function CalendarScreen() {
               now={now}
               formatDate={formatDate}
               onPress={() => openList(event.listId)}
+              onLongPress={() => setEditing({ open: true, event })}
             />
           )}
           ListEmptyComponent={
             <EmptyState
               text={
                 filter === "upcoming"
-                  ? "No upcoming events. Tap + to add one."
+                  ? "No upcoming events. Tap + to add one, or long press an event to edit it."
                   : "No past events."
               }
             />
@@ -286,6 +375,17 @@ export default function CalendarScreen() {
         }}
         onClose={() => setCreating((c) => ({ ...c, open: false }))}
       />
+      <EventDialog
+        visible={editing.open}
+        editing={
+          editing.event && { ...editing.event, at: editing.event.startAt }
+        }
+        onCreate={(event) =>
+          editing.event &&
+          saveEvent(editing.event.listId, editing.event.itemId, event)
+        }
+        onClose={() => setEditing((current) => ({ ...current, open: false }))}
+      />
       {dialogs}
     </SettingsPage>
   );
@@ -295,7 +395,7 @@ function EmptyState({ text }: { text: string }) {
   const colors = useWhatsAppColors();
   return (
     <View style={styles.empty}>
-      <Icon name="calendar" size={36} color={colors.subText} />
+      <Icon name="calendar" size={36} color={colors.icon} />
       <Text style={[styles.emptyText, { color: colors.subText }]}>{text}</Text>
     </View>
   );
@@ -341,6 +441,14 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
     marginTop: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  groupLabel: {
+    fontSize: 12,
+    fontWeight: "600",
+    letterSpacing: 0.6,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 2,
   },
   dayTitle: { fontSize: 16, fontWeight: "600" },
   todayButton: { fontSize: 15, fontWeight: "600" },

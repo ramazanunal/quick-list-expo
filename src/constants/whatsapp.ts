@@ -1,4 +1,8 @@
+import { useMemo } from "react";
 import { useColorScheme } from "react-native";
+
+import { FONT_SCALES, findAppStyle } from "@/constants/app-styles";
+import { useSettings } from "@/lib/settings-provider";
 
 export const ACCENT = "#168C54";
 
@@ -22,11 +26,14 @@ export const WhatsAppColors = {
     chipText: "#54656F",
     chipTextSelected: "#15603E",
     accent: ACCENT,
+    /** Icons on pages, menus and dialogs. */
+    icon: "#667781",
+    /** Icons in headers. */
+    headerIcon: "#111B21",
     badgeText: "#FFFFFF",
     pressed: "#F5F6F6",
     selectedRow: "rgba(37, 211, 102, 0.15)",
     danger: "#EA0038",
-    link: "#027EB5",
     linkCard: "rgba(11, 20, 26, 0.05)",
   },
   dark: {
@@ -48,15 +55,46 @@ export const WhatsAppColors = {
     chipText: "#8696A0",
     chipTextSelected: "#D9FDD3",
     accent: "#21C063",
+    icon: "#8696A0",
+    headerIcon: "#E9EDEF",
     badgeText: "#111B21",
     pressed: "#202C33",
     selectedRow: "rgba(37, 211, 102, 0.18)",
     danger: "#F15C6D",
-    link: "#53BDEB",
     linkCard: "rgba(0, 0, 0, 0.2)",
   },
 };
 
+/**
+ * The app's colors: light or dark, with the chosen style (Settings → Theme)
+ * unless the user keeps the style to the inside of lists.
+ */
 export function useWhatsAppColors() {
-  return WhatsAppColors[useColorScheme() === "dark" ? "dark" : "light"];
+  const mode = useColorScheme() === "dark" ? "dark" : "light";
+  const { chatStyle, styleAppWide } = useSettings().settings;
+  return useMemo(
+    () => ({
+      ...WhatsAppColors[mode],
+      ...(styleAppWide ? findAppStyle(chatStyle)[mode] : {}),
+    }),
+    [mode, chatStyle, styleAppWide],
+  );
+}
+
+/** The chosen style's colors, whether or not it colors the whole app. */
+export function useStyleColors() {
+  const mode = useColorScheme() === "dark" ? "dark" : "light";
+  const { chatStyle } = useSettings().settings;
+  return useMemo(
+    () => ({ ...WhatsAppColors[mode], ...findAppStyle(chatStyle)[mode] }),
+    [mode, chatStyle],
+  );
+}
+
+/**
+ * Multiplier for content text (items, lists, events) from Settings → Theme →
+ * Font size. The phone's own font size setting applies on top.
+ */
+export function useFontScale() {
+  return FONT_SCALES[useSettings().settings.fontSize] ?? 1;
 }

@@ -1,7 +1,7 @@
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { Image } from "expo-image";
 import * as WebBrowser from "expo-web-browser";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -12,6 +12,7 @@ import {
 
 import { Icon } from "@/components/ui/icon";
 import { useWhatsAppColors } from "@/constants/whatsapp";
+import { useChatColors } from "@/lib/chat-theme";
 import type { Attachment } from "@/data/todo-lists";
 import { formatBytes, formatDuration } from "@/lib/attachments";
 
@@ -90,13 +91,21 @@ function MediaPreview({
   );
 }
 
-/** Voice note or audio file with play/pause and a progress bar. */
+const SPEEDS = [1, 1.5, 2];
+
+/**
+ * Voice note or audio file, like WhatsApp's: play/pause, a progress bar you
+ * can tap to jump, the time, and a playback speed pill.
+ */
 function AudioAttachment({ attachment, disabled }: AttachmentViewProps) {
   const colors = useWhatsAppColors();
+  const chat = useChatColors();
   // Load the audio only when first played, so long lists stay light.
-  const player = useAudioPlayer(null, { updateInterval: 200 });
+  const player = useAudioPlayer(null, { updateInterval: 100 });
   const status = useAudioPlayerStatus(player);
   const loadedUrl = useRef<string | null>(null);
+  const [speed, setSpeed] = useState(1);
+  const [trackWidth, setTrackWidth] = useState(0);
 
   useEffect(() => {
     if (status.didJustFinish) {
@@ -105,41 +114,44 @@ function AudioAttachment({ attachment, disabled }: AttachmentViewProps) {
     }
   }, [status.didJustFinish, player]);
 
+  /** Loads the file on first use; the speed is reapplied after loading. */
+  const load = () => {
+    if (loadedUrl.current === attachment.url) return;
+    player.replace({ uri: attachment.url });
+    player.setPlaybackRate(speed, "high");
+    loadedUrl.current = attachment.url;
+  };
+
   const toggle = () => {
     if (status.playing) {
       player.pause();
       return;
     }
-    if (loadedUrl.current !== attachment.url) {
-      player.replace({ uri: attachment.url });
-      loadedUrl.current = attachment.url;
-    }
+    load();
     player.play();
+  };
+
+  const changeSpeed = () => {
+    const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+    setSpeed(next);
+    if (loadedUrl.current) player.setPlaybackRate(next, "high");
   };
 
   const durationMs =
     status.duration > 0 ? status.duration * 1000 : (attachment.durationMs ?? 0);
   const progress =
-    durationMs > 0 ? (status.currentTime * 1000) / durationMs : 0;
-  const shownTime =
-    status.playing || status.currentTime > 0
-      ? status.currentTime * 1000
-      : durationMs;
+    durationMs > 0 ? Math.min((status.currentTime * 1000) / durationMs, 1) : 0;
+  const started = status.playing || status.currentTime > 0;
+
+  const seek = (x: number) => {
+    if (!trackWidth || !durationMs) return;
+    load();
+    const ratio = Math.min(Math.max(x / trackWidth, 0), 1);
+    player.seekTo((ratio * durationMs) / 1000).catch(() => {});
+  };
 
   return (
     <View style={styles.audio}>
-      <View
-        style={[
-          styles.audioAvatar,
-          { backgroundColor: attachment.voice ? colors.accent : "#FA6533" },
-        ]}
-      >
-        <Icon
-          name={attachment.voice ? "mic" : "audio"}
-          size={22}
-          color="#FFFFFF"
-        />
-      </View>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={status.playing ? "Pause" : "Play"}
@@ -153,35 +165,81 @@ function AudioAttachment({ attachment, disabled }: AttachmentViewProps) {
         ) : (
           <Icon
             name={status.playing ? "pause" : "play"}
-            size={30}
-            color={colors.subText}
+            size={32}
+            color={colors.icon}
           />
         )}
       </Pressable>
+
       <View style={styles.audioBody}>
         {!attachment.voice && (
           <Text
             numberOfLines={1}
-            style={[styles.audioName, { color: colors.bubbleText }]}
+            style={[styles.audioName, { color: chat.bubbleText }]}
           >
             {attachment.name}
           </Text>
         )}
-        <View style={[styles.track, { backgroundColor: colors.divider }]}>
+        <Pressable
+          accessibilityRole="adjustable"
+          accessibilityLabel="Playback position"
+          accessibilityValue={{
+            min: 0,
+            max: 100,
+            now: Math.round(progress * 100),
+          }}
+          disabled={disabled}
+          onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
+          onPress={(event) => seek(event.nativeEvent.locationX)}
+          style={styles.trackArea}
+        >
+          <View style={[styles.track, { backgroundColor: colors.divider }]}>
+            <View
+              style={[
+                styles.trackFill,
+                { backgroundColor: colors.accent, width: `${progress * 100}%` },
+              ]}
+            />
+          </View>
           <View
+            pointerEvents="none"
             style={[
-              styles.trackFill,
+              styles.thumb,
               {
-                backgroundColor: colors.tickDone,
-                width: `${Math.min(progress, 1) * 100}%`,
+                backgroundColor: colors.accent,
+                left: Math.max(progress * trackWidth - 6, 0),
               },
             ]}
           />
-        </View>
+        </Pressable>
         <Text style={[styles.audioTime, { color: colors.subText }]}>
-          {formatDuration(shownTime)}
+          {formatDuration(started ? status.currentTime * 1000 : durationMs)}
         </Text>
       </View>
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Playback speed ${speed} times`}
+        accessibilityHint="Changes the playback speed"
+        disabled={disabled}
+        hitSlop={8}
+        onPress={changeSpeed}
+        style={[
+          styles.speed,
+          {
+            backgroundColor: speed === 1 ? colors.linkCard : colors.accent,
+          },
+        ]}
+      >
+        <Text
+          style={[
+            styles.speedText,
+            { color: speed === 1 ? colors.subText : colors.badgeText },
+          ]}
+        >
+          {speed}×
+        </Text>
+      </Pressable>
     </View>
   );
 }
@@ -193,6 +251,7 @@ function FileAttachment({
   onLongPress,
 }: AttachmentViewProps) {
   const colors = useWhatsAppColors();
+  const chat = useChatColors();
   const extension = attachment.name.split(".").pop()?.toUpperCase() ?? "";
 
   return (
@@ -211,7 +270,7 @@ function FileAttachment({
       <View style={styles.fileText}>
         <Text
           numberOfLines={2}
-          style={[styles.fileName, { color: colors.bubbleText }]}
+          style={[styles.fileName, { color: chat.bubbleText }]}
         >
           {attachment.name}
         </Text>
@@ -255,27 +314,37 @@ const styles = StyleSheet.create({
     width: MEDIA_WIDTH,
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingVertical: 4,
-  },
-  audioAvatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
   },
   playButton: {
     width: 36,
-    height: 44,
+    height: 40,
     alignItems: "center",
     justifyContent: "center",
   },
-  audioBody: { flex: 1, gap: 4, paddingRight: 4 },
-  audioName: { fontSize: 14 },
-  track: { height: 4, borderRadius: 2, overflow: "hidden" },
-  trackFill: { height: 4, borderRadius: 2 },
-  audioTime: { fontSize: 11 },
+  audioBody: { flex: 1, minWidth: 0 },
+  audioName: { fontSize: 14, marginBottom: 2 },
+  trackArea: { height: 20, justifyContent: "center" },
+  track: { height: 3, borderRadius: 2, overflow: "hidden" },
+  trackFill: { height: 3 },
+  thumb: {
+    position: "absolute",
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+  },
+  audioTime: { fontSize: 11, fontVariant: ["tabular-nums"] },
+  speed: {
+    minWidth: 40,
+    height: 26,
+    paddingHorizontal: 8,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  speedText: { fontSize: 13, fontWeight: "700" },
   file: {
     width: MEDIA_WIDTH,
     flexDirection: "row",

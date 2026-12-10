@@ -1,10 +1,11 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon } from "@/components/ui/icon";
-import { useWhatsAppColors } from "@/constants/whatsapp";
+import { useFontScale, useWhatsAppColors } from "@/constants/whatsapp";
 import type { CalendarEvent } from "@/data/lists-store";
 import type { TodoList } from "@/data/todo-lists";
 import type { DateFormatter } from "@/lib/date-format";
+import { repeatLabel } from "@/lib/repeat";
 
 type EventRowProps = {
   event: CalendarEvent;
@@ -12,6 +13,7 @@ type EventRowProps = {
   now: number;
   formatDate: DateFormatter;
   onPress: () => void;
+  onLongPress?: () => void;
 };
 
 /** One event: time, title, its list, and a bell if it will remind. */
@@ -21,37 +23,47 @@ export function EventRow({
   now,
   formatDate,
   onPress,
+  onLongPress,
 }: EventRowProps) {
   const colors = useWhatsAppColors();
-  const reminding = event.remind && !event.done && event.at > now;
+  const fontScale = useFontScale();
+  const past = event.at <= now;
+  const reminding = event.remind && !event.done && !past;
+  // Red for what's still ahead; grey once it has passed or is done.
+  const barColor = event.done || past ? colors.divider : "#E5384D";
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${event.title}, ${formatDate.time(event.at)}${
-        event.done ? ", done" : ""
-      }${list ? `, in ${list.name}` : ""}`}
-      accessibilityHint="Opens the list"
+        event.done ? ", done" : past ? ", passed" : ""
+      }${event.repeat ? `, ${repeatLabel(event.repeat).toLowerCase()}` : ""}${list ? `, in ${list.name}` : ""}`}
+      accessibilityHint={
+        onLongPress ? "Opens the list. Long press to edit." : "Opens the list"
+      }
       onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={300}
       style={({ pressed }) => [
         styles.row,
         pressed && { backgroundColor: colors.pressed },
       ]}
     >
-      <Text style={[styles.time, { color: colors.subText }]}>
+      <Text
+        style={[
+          styles.time,
+          { color: colors.subText, fontSize: 14 * fontScale },
+        ]}
+      >
         {formatDate.time(event.at)}
       </Text>
-      <View
-        style={[
-          styles.bar,
-          { backgroundColor: event.done ? colors.divider : "#E5384D" },
-        ]}
-      />
-      <View style={styles.text}>
+      <View style={[styles.bar, { backgroundColor: barColor }]} />
+      <View style={[styles.text, past && !event.done && styles.passed]}>
         <Text
           numberOfLines={2}
           style={[
             styles.title,
+            { fontSize: 16 * fontScale },
             { color: colors.headerText },
             event.done && styles.done,
           ]}
@@ -61,13 +73,17 @@ export function EventRow({
         {list && (
           <Text
             numberOfLines={1}
-            style={[styles.list, { color: colors.subText }]}
+            style={[
+              styles.list,
+              { color: colors.subText, fontSize: 13 * fontScale },
+            ]}
           >
             {list.icon} {list.name}
           </Text>
         )}
       </View>
-      {reminding && <Icon name="bell" size={18} color={colors.subText} />}
+      {event.repeat && <Icon name="repeat" size={18} color={colors.icon} />}
+      {reminding && <Icon name="bell" size={18} color={colors.icon} />}
       {event.done && <Icon name="check" size={18} color={colors.tickDone} />}
     </Pressable>
   );
@@ -86,5 +102,6 @@ const styles = StyleSheet.create({
   text: { flex: 1, minWidth: 0 },
   title: { fontSize: 16 },
   done: { textDecorationLine: "line-through", opacity: 0.6 },
+  passed: { opacity: 0.6 },
   list: { fontSize: 13, marginTop: 2 },
 });
