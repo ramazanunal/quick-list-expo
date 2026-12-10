@@ -69,7 +69,7 @@ export function MonthGrid({
           onPress={() => onChangeMonth(shiftMonth(month, -1))}
           style={styles.arrow}
         >
-          <Icon name="chevronLeft" color={colors.headerText} />
+          <Icon name="chevronLeft" color={colors.headerIcon} />
         </Pressable>
         <Text
           accessibilityRole="header"
@@ -84,7 +84,7 @@ export function MonthGrid({
           onPress={() => onChangeMonth(shiftMonth(month, 1))}
           style={styles.arrow}
         >
-          <Icon name="chevronRight" color={colors.headerText} />
+          <Icon name="chevronRight" color={colors.headerIcon} />
         </Pressable>
       </View>
 

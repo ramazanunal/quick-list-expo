@@ -77,7 +77,8 @@
           "writeOnlyCalendarPermission": "Allow Quick List to add your events to your calendar.",
           "writeOnlyAccess": true
         }
-      ]
+      ],
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,

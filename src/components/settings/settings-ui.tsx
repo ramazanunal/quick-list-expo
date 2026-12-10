@@ -38,7 +38,7 @@ export function SettingsPage({
             onPress={() => router.back()}
             style={styles.iconButton}
           >
-            <Icon name="back" color={colors.headerText} />
+            <Icon name="back" color={colors.headerIcon} />
           </Pressable>
           <Text
             accessibilityRole="header"
@@ -91,7 +91,7 @@ export function SettingRow({
       {icon && (
         <Icon
           name={icon}
-          color={danger ? colors.danger : colors.subText}
+          color={danger ? colors.danger : colors.icon}
           style={styles.rowIcon}
         />
       )}
@@ -181,7 +181,7 @@ export function Avatar({
           accessibilityIgnoresInvertColors
         />
       ) : (
-        <Icon name="person" size={size * 0.6} color={colors.subText} />
+        <Icon name="person" size={size * 0.6} color={colors.icon} />
       )}
     </View>
   );

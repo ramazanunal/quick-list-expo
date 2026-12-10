@@ -24,6 +24,7 @@ import { Icon } from "@/components/ui/icon";
 import { ListItem } from "@/components/ui/list-item";
 import { useWhatsAppColors } from "@/constants/whatsapp";
 import { ALL_GROUP, useLists } from "@/data/lists-store";
+import { reminderData } from "@/lib/reminders";
 
 type EditorState = { visible: boolean; group?: string };
 type ConfirmTarget =
@@ -61,8 +62,10 @@ export default function Index() {
     ) {
       return;
     }
-    const listId = notificationResponse.notification.request.content.data
-      ?.listId as string | undefined;
+    const data = notificationResponse.notification.request.content.data;
+    // Reminders set to "Full page" open the full-page alert instead.
+    if (reminderData(data)?.fullScreen) return;
+    const listId = data?.listId as string | undefined;
     if (!listId) return;
     Notifications.clearLastNotificationResponseAsync().catch(() => {});
     router.push({ pathname: "/lists/[id]", params: { id: listId } });
@@ -132,7 +135,7 @@ export default function Index() {
               onPress={clearSelection}
               style={styles.iconButton}
             >
-              <Icon name="close" color={colors.headerText} />
+              <Icon name="close" color={colors.headerIcon} />
             </Pressable>
             <Text style={[styles.selectionCount, { color: colors.headerText }]}>
               {selected.size}
@@ -146,7 +149,7 @@ export default function Index() {
               }
               style={styles.iconButton}
             >
-              <Icon name="delete" color={colors.headerText} />
+              <Icon name="delete" color={colors.headerIcon} />
             </Pressable>
           </View>
         ) : (
@@ -162,7 +165,7 @@ export default function Index() {
                 onPress={() => router.push("/calendar")}
                 style={styles.iconButton}
               >
-                <Icon name="calendar" color={colors.headerText} />
+                <Icon name="calendar" color={colors.headerIcon} />
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -173,7 +176,7 @@ export default function Index() {
                 onPress={() => router.push("/settings" as Href)}
                 style={styles.iconButton}
               >
-                <Icon name="settings" color={colors.headerText} />
+                <Icon name="settings" color={colors.headerIcon} />
               </Pressable>
             </View>
           </View>

@@ -80,7 +80,7 @@ export function PhotoSheet({
               hitSlop={12}
               onPress={onClose}
             >
-              <Icon name="close" color={colors.headerText} />
+              <Icon name="close" color={colors.headerIcon} />
             </Pressable>
             <Text style={[styles.title, { color: colors.headerText }]}>
               Profile photo

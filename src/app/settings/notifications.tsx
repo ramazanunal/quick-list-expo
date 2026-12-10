@@ -1,0 +1,268 @@
+import { useEffect, useState } from "react";
+import {
+  Linking,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from "react-native";
+
+import {
+  Divider,
+  Footnote,
+  SectionTitle,
+  SettingRow,
+  SettingsPage,
+} from "@/components/settings/settings-ui";
+import { useWhatsAppColors } from "@/constants/whatsapp";
+import { AlarmSound } from "@/modules/alarm-sound/src";
+import {
+  canUseDeviceSounds,
+  requestExactAlarms,
+  setReminderSound,
+  useReminderSound,
+  requestReminderPermission,
+  shouldOfferExactAlarms,
+} from "@/lib/reminders";
+import { useSettings, type Settings } from "@/lib/settings-provider";
+
+const SNOOZE_OPTIONS = [5, 10, 15, 30];
+
+export default function NotificationSettingsScreen() {
+  const colors = useWhatsAppColors();
+  const { settings, updateSettings } = useSettings();
+  const enabled = settings.remindersEnabled;
+  const sound = useReminderSound();
+
+  // Android's own picker: alarms, ringtones and notification sounds.
+  const chooseSound = () => {
+    AlarmSound?.pickSound(sound?.uri ?? null)
+      .then((picked) => picked && setReminderSound(picked))
+      .catch((error) => console.warn("Couldn't pick a sound", error));
+  };
+
+  // Whether Android's "Alarms & reminders" is still off (reminders late).
+  const [exactOff, setExactOff] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    shouldOfferExactAlarms()
+      .then(setExactOff)
+      .catch(() => {});
+  }, []);
+
+  const toggle = (key: keyof Settings, label: string) => (
+    <Switch
+      value={!!settings[key]}
+      disabled={!enabled}
+      onValueChange={(value) => updateSettings({ [key]: value })}
+      trackColor={{ true: colors.accent }}
+      accessibilityLabel={label}
+    />
+  );
+
+  return (
+    <SettingsPage title="Notifications">
+      <SectionTitle>Event reminders</SectionTitle>
+      <SettingRow
+        icon="bell"
+        title="Reminders"
+        subtitle="Notify me about my events"
+        trailing={
+          <Switch
+            value={enabled}
+            onValueChange={(value) => {
+              updateSettings({ remindersEnabled: value });
+              // Turning them on is a good moment to ask for permission.
+              if (value) requestReminderPermission().catch(() => {});
+            }}
+            trackColor={{ true: colors.accent }}
+            accessibilityLabel="Reminders"
+          />
+        }
+      />
+      <SettingRow
+        icon="sound"
+        title="Sound"
+        subtitle="Play the notification sound"
+        trailing={toggle("notifySound", "Sound")}
+      />
+      {canUseDeviceSounds && (
+        <SettingRow
+          icon="bell"
+          title="Reminder sound"
+          subtitle={sound?.title ?? "Default notification sound"}
+          onPress={enabled && settings.notifySound ? chooseSound : undefined}
+        />
+      )}
+      {canUseDeviceSounds && sound && enabled && settings.notifySound && (
+        <SettingRow
+          icon="retry"
+          title="Use the default notification sound"
+          onPress={() => setReminderSound(null).catch(() => {})}
+        />
+      )}
+      <SettingRow
+        icon="vibrate"
+        title="Vibrate"
+        subtitle="Vibrate when a reminder arrives"
+        trailing={toggle("notifyVibrate", "Vibrate")}
+      />
+
+      <Divider />
+      <SectionTitle>Alert style</SectionTitle>
+      {(
+        [
+          {
+            value: false,
+            label: "Banner",
+            hint: "A notification at the top of the screen",
+          },
+          {
+            value: true,
+            label: "Full page",
+            hint: "A full-screen alert with Snooze, like an alarm",
+          },
+        ] as const
+      ).map((option) => {
+        const selected = settings.notifyFullScreen === option.value;
+        return (
+          <Pressable
+            key={option.label}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: selected, disabled: !enabled }}
+            disabled={!enabled}
+            onPress={() => updateSettings({ notifyFullScreen: option.value })}
+            style={({ pressed }) => [
+              styles.radioRow,
+              pressed && { backgroundColor: colors.pressed },
+              !enabled && styles.disabled,
+            ]}
+          >
+            <View
+              style={[
+                styles.radio,
+                { borderColor: selected ? colors.accent : colors.subText },
+              ]}
+            >
+              {selected && (
+                <View
+                  style={[styles.radioDot, { backgroundColor: colors.accent }]}
+                />
+              )}
+            </View>
+            <View style={styles.radioText}>
+              <Text style={[styles.radioLabel, { color: colors.headerText }]}>
+                {option.label}
+              </Text>
+              <Text style={[styles.radioHint, { color: colors.subText }]}>
+                {option.hint}
+              </Text>
+            </View>
+          </Pressable>
+        );
+      })}
+      {settings.notifyFullScreen && (
+        <Footnote>
+          The full page shows while Quick List is open. When it&apos;s closed
+          you get a notification; tapping it opens the full page.
+        </Footnote>
+      )}
+
+      <SectionTitle>Snooze for</SectionTitle>
+      <View accessibilityRole="radiogroup" style={styles.chips}>
+        {SNOOZE_OPTIONS.map((minutes) => {
+          const selected = settings.snoozeMinutes === minutes;
+          return (
+            <Pressable
+              key={minutes}
+              accessibilityRole="radio"
+              accessibilityLabel={`${minutes} minutes`}
+              accessibilityState={{ checked: selected }}
+              disabled={!enabled}
+              onPress={() => updateSettings({ snoozeMinutes: minutes })}
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: selected ? colors.chipSelected : colors.chip,
+                },
+                !enabled && styles.disabled,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.chipText,
+                  {
+                    color: selected ? colors.chipTextSelected : colors.chipText,
+                  },
+                ]}
+              >
+                {minutes} min
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <Divider />
+      <SectionTitle>Phone settings</SectionTitle>
+      {exactOff && (
+        <SettingRow
+          icon="clock"
+          title="Get reminders on time"
+          subtitle={'Allow "Alarms & reminders" so reminders aren\'t late'}
+          onPress={() =>
+            requestExactAlarms()
+              .then((granted) => setExactOff(!granted))
+              .catch(() => {})
+          }
+        />
+      )}
+      <SettingRow
+        icon="settings"
+        title="Notification settings"
+        subtitle="Open Quick List in your phone's settings"
+        onPress={() => Linking.openSettings().catch(() => {})}
+      />
+      {Platform.OS === "ios" && (
+        <Footnote>
+          On iPhone, vibration follows your phone&apos;s Sounds &amp; Haptics
+          settings.
+        </Footnote>
+      )}
+    </SettingsPage>
+  );
+}
+
+const styles = StyleSheet.create({
+  radioRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+  },
+  radio: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  radioDot: { width: 10, height: 10, borderRadius: 5 },
+  radioText: { flex: 1 },
+  radioLabel: { fontSize: 16 },
+  radioHint: { fontSize: 13, marginTop: 2 },
+  chips: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+  },
+  chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16 },
+  chipText: { fontSize: 14, fontWeight: "500" },
+  disabled: { opacity: 0.45 },
+});

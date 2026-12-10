@@ -1,5 +1,4 @@
 import { router } from "expo-router";
-import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import {
@@ -8,11 +7,12 @@ import {
   SettingRow,
   SettingsPage,
 } from "@/components/settings/settings-ui";
-import { OptionDialog, type Option } from "@/components/settings/option-dialog";
+import type { Option } from "@/components/settings/option-dialog";
 import { Icon } from "@/components/ui/icon";
 import { useWhatsAppColors } from "@/constants/whatsapp";
 import { useAuth } from "@/lib/auth-provider";
 import { appVersion } from "@/lib/app-info";
+import { findAppStyle } from "@/constants/app-styles";
 import { useProfilePhoto } from "@/lib/profile-photo";
 import { useSettings, type ThemeSetting } from "@/lib/settings-provider";
 
@@ -26,9 +26,9 @@ export default function SettingsScreen() {
   const colors = useWhatsAppColors();
   const { profile } = useAuth();
   const { photo } = useProfilePhoto();
-  const { settings, updateSettings } = useSettings();
-  const [themeDialogOpen, setThemeDialogOpen] = useState(false);
+  const { settings } = useSettings();
   const currentTheme = THEME_OPTIONS.find((o) => o.value === settings.theme);
+  const currentStyle = findAppStyle(settings.chatStyle);
 
   return (
     <SettingsPage title="Settings">
@@ -58,7 +58,7 @@ export default function SettingsScreen() {
             </Text>
           )}
         </View>
-        <Icon name="chevronRight" color={colors.subText} />
+        <Icon name="chevronRight" color={colors.icon} />
       </Pressable>
 
       <Divider />
@@ -76,10 +76,22 @@ export default function SettingsScreen() {
         onPress={() => router.push("/settings/lists")}
       />
       <SettingRow
+        icon="bell"
+        title="Notifications"
+        subtitle={
+          !settings.remindersEnabled
+            ? "Event reminders off"
+            : settings.notifyFullScreen
+              ? "Full-page alerts, snooze"
+              : "Banners, sound, vibration"
+        }
+        onPress={() => router.push("/settings/notifications")}
+      />
+      <SettingRow
         icon="theme"
         title="Theme"
-        subtitle={currentTheme?.label}
-        onPress={() => setThemeDialogOpen(true)}
+        subtitle={`${currentTheme?.label} · ${currentStyle.name} · font size, wallpaper`}
+        onPress={() => router.push("/settings/theme")}
       />
       <SettingRow
         icon="help"
@@ -91,15 +103,6 @@ export default function SettingsScreen() {
       <Text style={[styles.footer, { color: colors.subText }]}>
         Quick List · version {appVersion}
       </Text>
-
-      <OptionDialog
-        visible={themeDialogOpen}
-        title="Choose theme"
-        options={THEME_OPTIONS}
-        value={settings.theme}
-        onSelect={(theme) => updateSettings({ theme })}
-        onClose={() => setThemeDialogOpen(false)}
-      />
     </SettingsPage>
   );
 }

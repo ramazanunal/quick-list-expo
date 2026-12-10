@@ -9,7 +9,7 @@ import { useEffect, useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon } from "@/components/ui/icon";
-import { ACCENT, useWhatsAppColors } from "@/constants/whatsapp";
+import { useWhatsAppColors } from "@/constants/whatsapp";
 import { formatDuration, type PickedFile } from "@/lib/attachments";
 
 /** Voice notes shorter than this are treated as accidental taps. */
@@ -130,7 +130,11 @@ export function VoiceRecorderBar({
         accessibilityRole="button"
         accessibilityLabel="Send voice note"
         onPress={send}
-        style={({ pressed }) => [styles.send, pressed && styles.pressed]}
+        style={({ pressed }) => [
+          styles.send,
+          { backgroundColor: colors.accent },
+          pressed && styles.pressed,
+        ]}
       >
         <Icon name="send" size={22} color="#FFFFFF" style={styles.sendIcon} />
       </Pressable>
@@ -165,7 +169,6 @@ const styles = StyleSheet.create({
     marginLeft: 6,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: ACCENT,
   },
   sendIcon: { marginLeft: 2 },
   pressed: { opacity: 0.7 },

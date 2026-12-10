@@ -1,8 +1,7 @@
 import { useMemo } from "react";
-import { Text, type StyleProp, type TextStyle } from "react-native";
+import { StyleSheet, Text, type StyleProp, type TextStyle } from "react-native";
 
 import { openLink } from "@/components/chat/open-link";
-import { useWhatsAppColors } from "@/constants/whatsapp";
 import { splitLinks } from "@/lib/links";
 
 type LinkifiedTextProps = {
@@ -14,7 +13,7 @@ type LinkifiedTextProps = {
   onLongPress?: () => void;
 };
 
-/** Text where URLs are blue, underlined and open on tap. */
+/** Text where URLs are underlined and open on tap. */
 export function LinkifiedText({
   text,
   style,
@@ -22,7 +21,6 @@ export function LinkifiedText({
   onPress,
   onLongPress,
 }: LinkifiedTextProps) {
-  const colors = useWhatsAppColors();
   const parts = useMemo(() => splitLinks(text), [text]);
 
   return (
@@ -34,7 +32,8 @@ export function LinkifiedText({
             accessibilityRole="link"
             onPress={() => (disabled ? onPress?.() : openLink(part.url!))}
             onLongPress={onLongPress}
-            style={{ color: colors.link, textDecorationLine: "underline" }}
+            // Same color as the text around it, just underlined.
+            style={styles.link}
           >
             {part.text}
           </Text>
@@ -45,3 +44,7 @@ export function LinkifiedText({
     </Text>
   );
 }
+
+const styles = StyleSheet.create({
+  link: { textDecorationLine: "underline" },
+});

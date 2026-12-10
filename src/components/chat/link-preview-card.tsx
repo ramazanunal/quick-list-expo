@@ -49,7 +49,7 @@ export function LinkPreviewCard({
             accessibilityIgnoresInvertColors
           />
         ) : (
-          <Icon name="globe" size={26} color={colors.subText} />
+          <Icon name="globe" size={26} color={colors.icon} />
         )}
       </View>
 
