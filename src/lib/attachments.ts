@@ -3,6 +3,7 @@ import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import type { Attachment, AttachmentKind } from "@/data/todo-lists";
 import { auth } from "@/lib/firebase-auth";
+import { getStrings } from "@/lib/i18n";
 
 /** A file chosen on this device, before it is uploaded. */
 export type PickedFile = {
@@ -28,9 +29,7 @@ export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
 export async function pickFromCamera(): Promise<PickedFile[]> {
   const permission = await ImagePicker.requestCameraPermissionsAsync();
   if (!permission.granted) {
-    throw new Error(
-      "Quick List needs access to your camera. You can allow it in your phone's settings.",
-    );
+    throw new Error(getStrings().permissions.camera);
   }
   const result = await ImagePicker.launchCameraAsync({
     mediaTypes: ["images", "videos"],
@@ -50,6 +49,18 @@ export async function pickFromGallery(): Promise<PickedFile[]> {
   });
   if (result.canceled) return [];
   return Promise.all(result.assets.map(fromPickerAsset));
+}
+
+/** Picks up to `limit` photos (no videos) from the gallery. */
+export async function pickPhotos(limit: number): Promise<PickedFile[]> {
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ["images"],
+    allowsMultipleSelection: limit > 1,
+    selectionLimit: limit,
+    quality: 1,
+  });
+  if (result.canceled) return [];
+  return Promise.all(result.assets.slice(0, limit).map(shrinkPhoto));
 }
 
 /** Picks any files (documents), or only audio files. */
@@ -159,7 +170,7 @@ export async function uploadAttachment(
 ): Promise<Attachment> {
   const blob = await (await fetch(file.uri)).blob();
   if (blob.size > MAX_UPLOAD_BYTES) {
-    throw new Error(`"${file.name}" is larger than 100 MB.`);
+    throw new Error(getStrings().list.tooLarge(file.name));
   }
 
   const query = `listId=${encodeURIComponent(listId)}&name=${encodeURIComponent(file.name)}`;
@@ -250,14 +261,18 @@ export function formatDuration(ms: number) {
 
 /** Text shown for an attachment in the home screen's list preview. */
 export function attachmentPreview(attachment: Attachment) {
+  const t = getStrings().list;
+  const duration = attachment.durationMs
+    ? ` (${formatDuration(attachment.durationMs)})`
+    : "";
   switch (attachment.kind) {
     case "image":
-      return "📷 Photo";
+      return `📷 ${t.photo}`;
     case "video":
-      return `🎥 Video${attachment.durationMs ? ` (${formatDuration(attachment.durationMs)})` : ""}`;
+      return `🎥 ${t.video}${duration}`;
     case "audio":
       return attachment.voice
-        ? `🎤 Voice message${attachment.durationMs ? ` (${formatDuration(attachment.durationMs)})` : ""}`
+        ? `🎤 ${t.voiceMessage}${duration}`
         : `🎵 ${attachment.name}`;
     default:
       return `📄 ${attachment.name}`;

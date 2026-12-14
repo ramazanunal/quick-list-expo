@@ -3,6 +3,7 @@ import * as Notifications from "expo-notifications";
 import { useEffect, useState } from "react";
 import {
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -12,20 +13,22 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon } from "@/components/ui/icon";
+import { useAppFrameBox } from "@/components/web/app-frame";
 import { useWhatsAppColors } from "@/constants/whatsapp";
 import { useLists } from "@/data/lists-store";
 import { useDateFormatter } from "@/lib/date-format";
-import { offsetLabel } from "@/lib/reminder-offsets";
 import { AlarmSound } from "@/modules/alarm-sound/src";
 import {
   canUseDeviceSounds,
   getReminderSound,
   onReminderAlert,
   reminderData,
-  snoozeReminder,
   type ReminderData,
+  snoozeReminder,
+  startsLabel,
 } from "@/lib/reminders";
 import { useSettings } from "@/lib/settings-provider";
+import { useStrings } from "@/lib/i18n";
 
 /**
  * Full-page reminder, like an alarm: shown when a reminder fires while the
@@ -35,13 +38,19 @@ import { useSettings } from "@/lib/settings-provider";
 export function ReminderAlert() {
   const insets = useSafeAreaInsets();
   const colors = useWhatsAppColors();
+  const t = useStrings();
   const formatDate = useDateFormatter();
   const { lists } = useLists();
   const { settings } = useSettings();
+  // Wide web windows: the alert fills the app's box, not the whole window.
+  const frame = useAppFrameBox();
   // A tapped reminder that launched the app shows right away.
   const [live, setLive] = useState(false);
+  // (The web has no notification that could have launched the app.)
   const [reminder, setReminder] = useState<ReminderData | null>(() =>
-    fromResponse(Notifications.getLastNotificationResponse()),
+    Platform.OS === "web"
+      ? null
+      : fromResponse(Notifications.getLastNotificationResponse()),
   );
 
   // Reminders that fire while the app is open, and taps on later ones.
@@ -99,90 +108,105 @@ export function ReminderAlert() {
   return (
     <Modal
       visible
+      transparent={!!frame}
       animationType="fade"
       statusBarTranslucent
       onRequestClose={close}
     >
-      <View
-        style={[StyleSheet.absoluteFill, { backgroundColor: colors.accent }]}
-      />
-      <View style={[StyleSheet.absoluteFill, styles.shade]} />
-      <View
-        style={[
-          styles.page,
-          { paddingTop: insets.top + 48, paddingBottom: insets.bottom + 32 },
-        ]}
-      >
-        <View style={styles.top}>
-          <View style={styles.bell}>
-            <Icon name="bell" size={44} color={colors.accent} />
-          </View>
-          <Text style={styles.kicker}>
-            {reminder.minutesBefore > 0
-              ? `Starts in ${offsetLabel(reminder.minutesBefore)}`
-              : "Starting now"}
-          </Text>
-          <Text accessibilityRole="header" style={styles.title}>
-            {reminder.title}
-          </Text>
-          <Text style={styles.when}>
-            {formatDate.eventDay(reminder.occurrence)} ·{" "}
-            {formatDate.time(reminder.occurrence)}
-          </Text>
-          {list && (
-            <Text style={styles.list}>
-              {list.icon} {list.name}
-            </Text>
-          )}
-        </View>
+      <View style={[styles.frameBackdrop, !frame && styles.fill]}>
+        <View
+          style={[styles.box, frame ? [styles.framed, frame] : styles.fill]}
+        >
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              { backgroundColor: colors.accent },
+            ]}
+          />
+          <View style={[StyleSheet.absoluteFill, styles.shade]} />
+          <View
+            style={[
+              styles.page,
+              {
+                paddingTop: insets.top + 48,
+                paddingBottom: insets.bottom + 32,
+              },
+            ]}
+          >
+            <View style={styles.top}>
+              <View style={styles.bell}>
+                <Icon name="bell" size={44} color={colors.accent} />
+              </View>
+              <Text style={styles.kicker}>
+                {startsLabel(reminder.minutesBefore)}
+              </Text>
+              <Text accessibilityRole="header" style={styles.title}>
+                {reminder.title}
+              </Text>
+              <Text style={styles.when}>
+                {formatDate.eventDay(reminder.occurrence)} ·{" "}
+                {formatDate.time(reminder.occurrence)}
+              </Text>
+              {list && (
+                <Text style={styles.list}>
+                  {list.icon} {list.name}
+                </Text>
+              )}
+            </View>
 
-        <View style={styles.actions}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              snoozeReminder(reminder, snooze).catch((error) =>
-                console.warn("Couldn't snooze", error),
-              );
-              close();
-            }}
-            style={({ pressed }) => [
-              styles.button,
-              styles.secondary,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.secondaryText}>Snooze {snooze} min</Text>
-          </Pressable>
-          {list && (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                close();
-                router.push({
-                  pathname: "/lists/[id]",
-                  params: { id: reminder.listId },
-                });
-              }}
-              style={({ pressed }) => [
-                styles.button,
-                styles.secondary,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.secondaryText}>Open list</Text>
-            </Pressable>
-          )}
-          <Pressable
-            accessibilityRole="button"
-            onPress={close}
-            style={({ pressed }) => [
-              styles.button,
-              styles.primary,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.primaryText}>Dismiss</Text>
-          </Pressable>
+            <View style={[styles.actions, frame && styles.actionsFramed]}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  snoozeReminder(reminder, snooze).catch((error) =>
+                    console.warn("Couldn't snooze", error),
+                  );
+                  close();
+                }}
+                style={({ pressed }) => [
+                  styles.button,
+                  styles.secondary,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.secondaryText}>
+                  {t.reminders.snooze(snooze)}
+                </Text>
+              </Pressable>
+              {list && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    close();
+                    router.push({
+                      pathname: "/lists/[id]",
+                      params: { id: reminder.listId },
+                    });
+                  }}
+                  style={({ pressed }) => [
+                    styles.button,
+                    styles.secondary,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={styles.secondaryText}>
+                    {t.reminders.openList}
+                  </Text>
+                </Pressable>
+              )}
+              <Pressable
+                accessibilityRole="button"
+                onPress={close}
+                style={({ pressed }) => [
+                  styles.button,
+                  styles.primary,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.primaryText}>{t.reminders.dismiss}</Text>
+              </Pressable>
+            </View>
+          </View>
         </View>
       </View>
     </Modal>
@@ -202,6 +226,18 @@ function fromResponse(response: Notifications.NotificationResponse | null) {
 }
 
 const styles = StyleSheet.create({
+  frameBackdrop: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(11, 20, 26, 0.45)",
+  },
+  fill: { flex: 1, alignSelf: "stretch" },
+  box: { overflow: "hidden" },
+  framed: {
+    borderRadius: 10,
+    boxShadow: "0 6px 18px rgba(11, 20, 26, 0.25)",
+  },
   page: {
     flex: 1,
     paddingHorizontal: 28,
@@ -234,6 +270,8 @@ const styles = StyleSheet.create({
   when: { color: "rgba(255, 255, 255, 0.9)", fontSize: 18 },
   list: { color: "rgba(255, 255, 255, 0.9)", fontSize: 15, marginTop: 4 },
   actions: { gap: 12 },
+  // Phone-width buttons in the middle, like WhatsApp Web's dialogs.
+  actionsFramed: { width: "100%", maxWidth: 420, alignSelf: "center" },
   button: {
     height: 56,
     borderRadius: 28,

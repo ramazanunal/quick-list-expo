@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
   FlatList,
-  Modal,
   Pressable,
   StyleSheet,
   Text,
@@ -11,8 +10,10 @@ import {
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
 import { Icon } from "@/components/ui/icon";
-import { useWhatsAppColors } from "@/constants/whatsapp";
+import { SheetModal } from "@/components/ui/sheet-modal";
+import { useIconBackground, useWhatsAppColors } from "@/constants/whatsapp";
 import { useLists } from "@/data/lists-store";
+import { useStrings } from "@/lib/i18n";
 
 type GroupEditorProps = {
   visible: boolean;
@@ -25,20 +26,17 @@ type GroupEditorProps = {
 
 export function GroupEditor(props: GroupEditorProps) {
   return (
-    <Modal
-      visible={props.visible}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={props.onClose}
-    >
+    <SheetModal visible={props.visible} onClose={props.onClose}>
       {/* Remount the form each time it opens so it starts from fresh values. */}
       {props.visible && <GroupForm {...props} />}
-    </Modal>
+    </SheetModal>
   );
 }
 
 function GroupForm({ group, onClose, onSaved, onDelete }: GroupEditorProps) {
   const colors = useWhatsAppColors();
+  const iconBackground = useIconBackground();
+  const t = useStrings();
   const { lists, validateGroupName, saveGroup } = useLists();
 
   const [name, setName] = useState(group ?? "");
@@ -75,11 +73,11 @@ function GroupForm({ group, onClose, onSaved, onDelete }: GroupEditorProps) {
         <View style={[styles.header, { borderBottomColor: colors.divider }]}>
           <Pressable accessibilityRole="button" hitSlop={10} onPress={onClose}>
             <Text style={[styles.headerButton, { color: colors.accent }]}>
-              Cancel
+              {t.common.cancel}
             </Text>
           </Pressable>
           <Text style={[styles.headerTitle, { color: colors.headerText }]}>
-            {group ? "Edit group" : "New group"}
+            {group ? t.home.editGroup : t.home.newGroup}
           </Text>
           <Pressable
             accessibilityRole="button"
@@ -95,7 +93,7 @@ function GroupForm({ group, onClose, onSaved, onDelete }: GroupEditorProps) {
                 error && styles.disabled,
               ]}
             >
-              Save
+              {t.common.save}
             </Text>
           </Pressable>
         </View>
@@ -107,12 +105,12 @@ function GroupForm({ group, onClose, onSaved, onDelete }: GroupEditorProps) {
           ListHeaderComponent={
             <View style={styles.form}>
               <Text style={[styles.label, { color: colors.subText }]}>
-                Group name
+                {t.home.groupName}
               </Text>
               <TextInput
-                accessibilityLabel="Group name"
+                accessibilityLabel={t.home.groupName}
                 autoFocus={!group}
-                placeholder="e.g. Family"
+                placeholder={t.home.groupExample}
                 placeholderTextColor={colors.subText}
                 value={name}
                 maxLength={30}
@@ -157,7 +155,9 @@ function GroupForm({ group, onClose, onSaved, onDelete }: GroupEditorProps) {
                     <View
                       style={[
                         styles.avatar,
-                        { backgroundColor: item.iconBackground },
+                        {
+                          backgroundColor: iconBackground(item.iconBackground),
+                        },
                       ]}
                     >
                       <Text style={styles.avatarIcon}>{item.icon}</Text>
@@ -177,7 +177,9 @@ function GroupForm({ group, onClose, onSaved, onDelete }: GroupEditorProps) {
                             { color: colors.subText },
                           ]}
                         >
-                          {checked ? "Moves from" : "In"} {otherGroup}
+                          {checked
+                            ? t.home.movesFrom(otherGroup)
+                            : t.home.inGroup(otherGroup)}
                         </Text>
                       )}
                     </View>
@@ -208,7 +210,7 @@ function GroupForm({ group, onClose, onSaved, onDelete }: GroupEditorProps) {
                 onPress={() => onDelete(group)}
                 style={styles.deleteButton}
               >
-                <Text style={styles.deleteText}>Delete group</Text>
+                <Text style={styles.deleteText}>{t.home.deleteGroup}</Text>
               </Pressable>
             ) : undefined
           }

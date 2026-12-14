@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon } from "@/components/ui/icon";
 import type { Attachment } from "@/data/todo-lists";
+import { useStrings } from "@/lib/i18n";
 
 type MediaViewerProps = {
   /** The photo or video to open; null when closed. */
@@ -48,6 +49,7 @@ function Pager({
   onClose,
 }: MediaViewerProps & { attachment: Attachment }) {
   const insets = useSafeAreaInsets();
+  const t = useStrings();
   const { width } = useWindowDimensions();
   const start = items?.findIndex((item) => item.url === attachment.url) ?? -1;
   const pages = start >= 0 && items ? items : [attachment];
@@ -98,7 +100,7 @@ function Pager({
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Close"
+        accessibilityLabel={t.common.close}
         hitSlop={12}
         onPress={onClose}
         style={[styles.close, { top: insets.top + 8 }]}

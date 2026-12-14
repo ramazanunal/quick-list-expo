@@ -10,6 +10,7 @@ import {
 } from "react-native";
 
 import { useWhatsAppColors } from "@/constants/whatsapp";
+import { useStrings } from "@/lib/i18n";
 
 type TextInputDialogProps = {
   visible: boolean;
@@ -45,6 +46,7 @@ function DialogForm({
   onClose,
 }: TextInputDialogProps) {
   const colors = useWhatsAppColors();
+  const t = useStrings();
   const [value, setValue] = useState(initialValue);
 
   const save = () => {
@@ -55,7 +57,7 @@ function DialogForm({
   return (
     <KeyboardAvoidingView style={styles.flex} behavior="padding">
       <Pressable
-        accessibilityLabel="Close"
+        accessibilityLabel={t.common.close}
         style={styles.backdrop}
         onPress={onClose}
       >
@@ -84,12 +86,12 @@ function DialogForm({
           <View style={styles.actions}>
             <Pressable accessibilityRole="button" hitSlop={8} onPress={onClose}>
               <Text style={[styles.action, { color: colors.accent }]}>
-                Cancel
+                {t.common.cancel}
               </Text>
             </Pressable>
             <Pressable accessibilityRole="button" hitSlop={8} onPress={save}>
               <Text style={[styles.action, { color: colors.accent }]}>
-                Save
+                {t.common.save}
               </Text>
             </Pressable>
           </View>

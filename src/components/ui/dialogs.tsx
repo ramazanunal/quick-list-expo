@@ -9,6 +9,7 @@ import {
 
 import { Icon, type IconName } from "@/components/ui/icon";
 import { useWhatsAppColors } from "@/constants/whatsapp";
+import { useStrings } from "@/lib/i18n";
 
 /** Dimmed backdrop + rounded card shared by the app's dialogs. */
 function DialogFrame({
@@ -23,6 +24,7 @@ function DialogFrame({
   children: React.ReactNode;
 }) {
   const colors = useWhatsAppColors();
+  const t = useStrings();
   return (
     <Modal
       visible={visible}
@@ -31,7 +33,7 @@ function DialogFrame({
       onRequestClose={onClose}
     >
       <Pressable
-        accessibilityLabel="Close"
+        accessibilityLabel={t.common.close}
         style={styles.backdrop}
         onPress={onClose}
       >
@@ -67,6 +69,7 @@ export function ActionMenu({
   onClose: () => void;
 }) {
   const colors = useWhatsAppColors();
+  const t = useStrings();
   return (
     <DialogFrame visible={visible} onClose={onClose} label={title}>
       <Text
@@ -102,7 +105,7 @@ export function ActionMenu({
         );
       })}
       <View style={styles.actions}>
-        <TextButton label="Cancel" onPress={onClose} />
+        <TextButton label={t.common.cancel} onPress={onClose} />
       </View>
     </DialogFrame>
   );
@@ -127,6 +130,7 @@ export function ConfirmDialog({
   onClose: () => void;
 }) {
   const colors = useWhatsAppColors();
+  const t = useStrings();
   return (
     <DialogFrame visible={visible} onClose={onClose} label={title}>
       <Text style={[styles.title, { color: colors.headerText }]}>{title}</Text>
@@ -136,7 +140,7 @@ export function ConfirmDialog({
         </Text>
       ) : null}
       <View style={styles.actions}>
-        <TextButton label="Cancel" onPress={onClose} />
+        <TextButton label={t.common.cancel} onPress={onClose} />
         <TextButton
           label={confirmLabel}
           danger={danger}

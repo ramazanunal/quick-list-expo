@@ -61,9 +61,12 @@ export function useChatColors() {
   const colors = useStyleColors();
   const { settings } = useSettings();
   const bubbleText = settings.bubbleTextColor ?? colors.bubbleText;
+  const ownImage = useWallpaperImage();
+  const styleImages = useStyleImages();
   return {
     wallpaper: settings.wallpaperColor ?? colors.wallpaper,
-    wallpaperImage: useWallpaperImage(),
+    // Your own photo wins over the style's, like your own colors do.
+    wallpaperImage: ownImage ?? styleImages[settings.chatStyle] ?? null,
     bubble: settings.bubbleColor ?? colors.bubble,
     bubbleText,
     /** Times and other small text inside a bubble. */
@@ -100,13 +103,16 @@ export function useWallpaperImage() {
   );
 }
 
-/** Lets the user choose a photo as wallpaper. Resolves false if cancelled. */
-export async function pickWallpaperImage() {
+/**
+ * Lets the user choose a photo, saved phone-screen sized in the app's
+ * documents folder. Resolves its file URI, or null if cancelled.
+ */
+export async function pickImageFile(): Promise<string | null> {
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ["images"],
     quality: 1,
   });
-  if (result.canceled) return false;
+  if (result.canceled) return null;
 
   const asset = result.assets[0];
   // Phone-screen sized is plenty, and keeps the list fast to open.
@@ -120,9 +126,16 @@ export async function pickWallpaperImage() {
 
   const file = new File(Paths.document, `wallpaper-${Date.now()}.jpg`);
   await new File(saved.uri).copy(file);
+  return file.uri;
+}
+
+/** Lets the user choose a photo as wallpaper. Resolves false if cancelled. */
+export async function pickWallpaperImage() {
+  const uri = await pickImageFile();
+  if (!uri) return false;
   deleteImageFile(image);
-  await AsyncStorage.setItem(IMAGE_KEY, file.uri);
-  setImage(file.uri);
+  await AsyncStorage.setItem(IMAGE_KEY, uri);
+  setImage(uri);
   return true;
 }
 
@@ -130,6 +143,57 @@ export async function removeWallpaperImage() {
   deleteImageFile(image);
   await AsyncStorage.removeItem(IMAGE_KEY);
   setImage(null);
+}
+
+// ---- Custom styles' photos ---------------------------------------------------
+// Also on this device only, by style id.
+
+const STYLE_IMAGES_KEY = "style-wallpaper-images";
+let styleImages: Record<string, string> = {};
+const styleListeners = new Set<() => void>();
+
+function setStyleImages(next: Record<string, string>) {
+  styleImages = next;
+  styleListeners.forEach((listener) => listener());
+  AsyncStorage.setItem(STYLE_IMAGES_KEY, JSON.stringify(next)).catch(() => {});
+}
+
+AsyncStorage.getItem(STYLE_IMAGES_KEY)
+  .then((stored) => {
+    if (!stored) return;
+    const all = JSON.parse(stored) as Record<string, string>;
+    styleImages = Object.fromEntries(
+      Object.entries(all).filter(([, uri]) => new File(uri).exists),
+    );
+    styleListeners.forEach((listener) => listener());
+  })
+  .catch(() => {});
+
+/** Every custom style's photo on this device, by style id. */
+export function useStyleImages() {
+  return useSyncExternalStore(
+    (listener) => {
+      styleListeners.add(listener);
+      return () => styleListeners.delete(listener);
+    },
+    () => styleImages,
+  );
+}
+
+/** Sets (or with null, removes) a style's photo; the old file is deleted. */
+export function setStyleImage(styleId: string, uri: string | null) {
+  const old = styleImages[styleId];
+  if (old === uri) return;
+  if (old) deleteImageFile(old);
+  const next = { ...styleImages };
+  if (uri) next[styleId] = uri;
+  else delete next[styleId];
+  setStyleImages(next);
+}
+
+/** Deletes a photo file that was picked but not kept. */
+export function discardImageFile(uri: string | null) {
+  deleteImageFile(uri);
 }
 
 function deleteImageFile(uri: string | null) {

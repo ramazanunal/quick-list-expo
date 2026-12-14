@@ -22,6 +22,7 @@ import { Icon } from "@/components/ui/icon";
 import { useWhatsAppColors } from "@/constants/whatsapp";
 import { updateDisplayName } from "@/lib/account";
 import { useAuth } from "@/lib/auth-provider";
+import { useStrings } from "@/lib/i18n";
 import {
   pickProfilePhoto,
   removeProfilePhoto,
@@ -35,6 +36,7 @@ export default function ProfileScreen() {
   const colors = useWhatsAppColors();
   const { profile, refreshUser } = useAuth();
   const { photo, hasPhoto } = useProfilePhoto();
+  const t = useStrings();
   const [editingName, setEditingName] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [savingPhoto, setSavingPhoto] = useState(false);
@@ -48,16 +50,16 @@ export default function ProfileScreen() {
       .then(refreshUser)
       .catch((error) => {
         console.warn("Failed to update name", error);
-        Alert.alert("Couldn't change your name", "Please try again.");
+        Alert.alert(t.profile.nameFailed, t.common.tryAgain);
       });
   };
 
   const onPhotoAction = async (action: PhotoAction) => {
     if (action === "remove") {
-      Alert.alert("Remove profile photo?", undefined, [
-        { text: "Cancel", style: "cancel" },
+      Alert.alert(t.profile.removePhoto, undefined, [
+        { text: t.common.cancel, style: "cancel" },
         {
-          text: "Remove",
+          text: t.common.remove,
           style: "destructive",
           onPress: () => runPhotoChange(removeProfilePhoto),
         },
@@ -78,8 +80,8 @@ export default function ProfileScreen() {
     } catch (error) {
       console.warn("Profile photo change failed", error);
       Alert.alert(
-        "Couldn't update photo",
-        error instanceof Error ? error.message : "Please try again.",
+        t.profile.photoFailed,
+        error instanceof Error ? error.message : t.common.tryAgain,
       );
     } finally {
       setSavingPhoto(false);
@@ -87,11 +89,11 @@ export default function ProfileScreen() {
   };
 
   return (
-    <SettingsPage title="Profile">
+    <SettingsPage title={t.profile.title}>
       <View style={styles.photoWrap}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Change profile photo"
+          accessibilityLabel={t.profile.changePhoto}
           disabled={savingPhoto}
           onPress={() => setSheetOpen(true)}
         >
@@ -117,25 +119,23 @@ export default function ProfileScreen() {
 
       <SettingRow
         icon="person"
-        title="Name"
-        subtitle={profile?.displayName || "Not set"}
+        title={t.profile.name}
+        subtitle={profile?.displayName || t.profile.notSet}
         trailing={<Icon name="edit" size={20} color={colors.accent} />}
         onPress={() => setEditingName(true)}
       />
-      <Footnote>
-        Your name and photo are only shown to you, on this page and in Settings.
-      </Footnote>
+      <Footnote>{t.profile.onlyYou}</Footnote>
       <SettingRow
         icon="mail"
-        title="Email"
-        subtitle={profile?.email ?? "No email"}
+        title={t.profile.email}
+        subtitle={profile?.email ?? t.account.noEmail}
       />
 
       <TextInputDialog
         visible={editingName}
-        title="Enter your name"
+        title={t.profile.enterName}
         initialValue={profile?.displayName ?? ""}
-        placeholder="Your name"
+        placeholder={t.profile.yourName}
         onSave={saveName}
         onClose={() => setEditingName(false)}
       />

@@ -3,6 +3,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { useColorScheme } from "react-native";
 
 import { ReminderAlert } from "@/components/reminder-alert";
+import { AppFrame } from "@/components/web/app-frame";
 import { ListsProvider } from "@/data/lists-store";
 import { AuthProvider, useAuth } from "@/lib/auth-provider";
 import { SettingsProvider } from "@/lib/settings-provider";
@@ -32,18 +33,20 @@ function RootNavigator() {
     // Keyed by user so each account starts with fresh data.
     <SettingsProvider key={user?.uid ?? "signed-out"}>
       <ListsProvider>
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Protected guard={!!user}>
-            <Stack.Screen name="index" />
-            <Stack.Screen name="lists/[id]/index" />
-            <Stack.Screen name="lists/[id]/media" />
-            <Stack.Screen name="calendar" />
-            <Stack.Screen name="settings" />
-          </Stack.Protected>
-          <Stack.Protected guard={!user}>
-            <Stack.Screen name="sign-in" />
-          </Stack.Protected>
-        </Stack>
+        <AppFrame signedIn={!!user}>
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Protected guard={!!user}>
+              <Stack.Screen name="index" />
+              <Stack.Screen name="lists/[id]/index" />
+              <Stack.Screen name="lists/[id]/media" />
+              <Stack.Screen name="calendar" />
+              <Stack.Screen name="settings" />
+            </Stack.Protected>
+            <Stack.Protected guard={!user}>
+              <Stack.Screen name="sign-in" />
+            </Stack.Protected>
+          </Stack>
+        </AppFrame>
         {user && <ReminderAlert />}
       </ListsProvider>
     </SettingsProvider>

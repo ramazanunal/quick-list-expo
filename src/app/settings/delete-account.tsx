@@ -21,9 +21,11 @@ import { deleteAccount, reauthenticateWithPassword } from "@/lib/account";
 import { useAuth } from "@/lib/auth-provider";
 import { emailAuthErrorMessage } from "@/lib/email-auth";
 import { reauthenticateWithGoogle } from "@/lib/google-sign-in";
+import { useStrings } from "@/lib/i18n";
 
 export default function DeleteAccountScreen() {
   const colors = useWhatsAppColors();
+  const t = useStrings();
   const { profile } = useAuth();
   const { lists, groups } = useLists();
   const [password, setPassword] = useState("");
@@ -34,8 +36,6 @@ export default function DeleteAccountScreen() {
   const canDelete = !usesPassword || password.length > 0;
 
   const itemCount = lists.reduce((sum, list) => sum + list.totalTasks, 0);
-  const plural = (n: number, word: string) =>
-    `${n} ${word}${n === 1 ? "" : "s"}`;
 
   const run = async () => {
     setBusy(true);
@@ -52,29 +52,25 @@ export default function DeleteAccountScreen() {
       await deleteAccount();
     } catch (error) {
       console.warn("Delete account failed", error);
-      Alert.alert("Couldn't delete account", emailAuthErrorMessage(error));
+      Alert.alert(t.deleteAccount.failed, emailAuthErrorMessage(error));
       setBusy(false);
     }
   };
 
   const confirm = () =>
-    Alert.alert(
-      "Delete your account?",
-      "This can't be undone. Your lists can't be recovered afterwards.",
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Delete", style: "destructive", onPress: run },
-      ],
-    );
+    Alert.alert(t.deleteAccount.confirmTitle, t.deleteAccount.confirmMessage, [
+      { text: t.common.cancel, style: "cancel" },
+      { text: t.common.delete, style: "destructive", onPress: run },
+    ]);
 
   const consequences = [
-    `Delete your account${profile?.email ? ` (${profile.email})` : ""}`,
-    `Erase ${plural(lists.length, "list")} with ${plural(itemCount, "item")}`,
-    `Remove ${plural(groups.length, "group")} and your settings`,
+    t.deleteAccount.deleteAccount(profile?.email ?? null),
+    t.deleteAccount.eraseLists(lists.length, itemCount),
+    t.deleteAccount.removeGroups(groups.length),
   ];
 
   return (
-    <SettingsPage title="Delete account" scroll={false}>
+    <SettingsPage title={t.account.deleteAccount} scroll={false}>
       <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <ScrollView
           contentContainerStyle={settingsStyles.form}
@@ -83,7 +79,7 @@ export default function DeleteAccountScreen() {
           <View style={styles.warning}>
             <Icon name="info" color={colors.danger} />
             <Text style={[styles.warningTitle, { color: colors.danger }]}>
-              Deleting your account will:
+              {t.deleteAccount.willHeading}
             </Text>
           </View>
           {consequences.map((line) => (
@@ -97,8 +93,8 @@ export default function DeleteAccountScreen() {
 
           <Text style={[styles.prompt, { color: colors.subText }]}>
             {usesPassword
-              ? "To delete your account, confirm your password."
-              : "To delete your account, confirm your Google account."}
+              ? t.deleteAccount.confirmPassword
+              : t.deleteAccount.confirmGoogle}
           </Text>
           {usesPassword && (
             <PasswordInput
@@ -110,7 +106,9 @@ export default function DeleteAccountScreen() {
           )}
           <PrimaryButton
             title={
-              usesPassword ? "Delete account" : "Confirm with Google and delete"
+              usesPassword
+                ? t.account.deleteAccount
+                : t.deleteAccount.withGoogle
             }
             danger
             onPress={confirm}

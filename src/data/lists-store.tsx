@@ -5,6 +5,7 @@ import {
   getDoc,
   getDocs,
   increment,
+  limit,
   onSnapshot,
   orderBy,
   query,
@@ -19,6 +20,7 @@ import {
 } from "firebase/firestore";
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -51,6 +53,7 @@ import {
 import { fetchLinkPreview, firstUrl } from "@/lib/links";
 import { syncReminders, type Reminder } from "@/lib/reminders";
 import { occurrences, type Repeat } from "@/lib/repeat";
+import { getStrings } from "@/lib/i18n";
 
 export const ALL_GROUP = "All";
 
@@ -77,6 +80,8 @@ type ListsStore = {
   deleteGroup: (name: string) => void;
   /** Adds a new list and returns its id right away (works offline). */
   createList: (input: NewList) => string;
+  /** Changes a list's name, icon and group. */
+  updateList: (listId: string, input: NewList) => void;
   addItem: (listId: string, text: string) => void;
   /** Uploads files and adds each as an item once uploaded (see useUploads). */
   sendAttachments: (listId: string, files: PickedFile[]) => void;
@@ -227,15 +232,17 @@ function toReminders(events: CalendarEvent[]): Reminder[] {
 
 // ---- Helpers ---------------------------------------------------------------
 
-function reportError(action: string) {
+type FailedAction = keyof ReturnType<
+  typeof getStrings
+>["storeErrors"]["actions"];
+
+function reportError(action: FailedAction) {
   return (error: unknown) => {
     // Listeners still open while signing out are rejected; that is expected.
     if (!auth.currentUser) return;
     console.warn(`Failed to ${action}`, error);
-    Alert.alert(
-      "Something went wrong",
-      `Couldn't ${action}. Please try again.`,
-    );
+    const t = getStrings().storeErrors;
+    Alert.alert(t.title, t.message(t.actions[action]));
   };
 }
 
@@ -256,7 +263,7 @@ function toList(snap: QueryDocumentSnapshot<DocumentData>): TodoList {
     category: data.group ?? "",
     icon: data.icon ?? "📝",
     iconBackground: data.iconBackground ?? "#E4F0FC",
-    preview: data.preview || "No items yet",
+    preview: data.preview ?? "",
     updatedAt: toDate(data.updatedAt).getTime(),
     completedTasks: data.completedTasks ?? 0,
     totalTasks: data.totalTasks ?? 0,
@@ -342,10 +349,13 @@ export async function deleteUserData(uid: string) {
   const groups = await getDocs(groupsCol(uid));
   const events = await getDocs(eventsCol(uid));
   const reminders = await getDocs(legacyRemindersCol(uid));
+  // Feedback the user sent from Help & feedback (see lib/feedback.ts).
+  const feedback = await getDocs(collection(db, "users", uid, "feedback"));
   refs.push(
     ...groups.docs.map((d) => d.ref),
     ...events.docs.map((d) => d.ref),
     ...reminders.docs.map((d) => d.ref),
+    ...feedback.docs.map((d) => d.ref),
     userDoc(uid),
   );
 
@@ -376,7 +386,7 @@ export function ListsProvider({ children }: { children: ReactNode }) {
 
     seedNewUser(uid)
       .then(() => migrateEvents(uid))
-      .catch(reportError("set up your account"));
+      .catch(reportError("setUpAccount"));
 
     // Show the copy saved on this device right away, unless Firestore has
     // already answered by the time it's read.
@@ -397,7 +407,7 @@ export function ListsProvider({ children }: { children: ReactNode }) {
         );
         setLoaded((current) => ({ ...current, groups: true }));
       },
-      reportError("load your groups"),
+      reportError("loadGroups"),
     );
 
     const unsubscribeLists = onSnapshot(
@@ -407,7 +417,7 @@ export function ListsProvider({ children }: { children: ReactNode }) {
         setLists(snap.docs.map(toList));
         setLoaded((current) => ({ ...current, lists: true }));
       },
-      reportError("load your lists"),
+      reportError("loadLists"),
     );
 
     // Events sync through Firestore; each device schedules its own
@@ -463,15 +473,16 @@ export function ListsProvider({ children }: { children: ReactNode }) {
 
     const validateGroupName = (name: string, currentName?: string) => {
       const trimmed = name.trim();
-      if (!trimmed) return "Enter a group name.";
+      const t = getStrings().home;
+      if (!trimmed) return t.enterGroupName;
       const lower = trimmed.toLowerCase();
       if (lower === ALL_GROUP.toLowerCase()) {
-        return `"${ALL_GROUP}" is reserved.`;
+        return t.reserved(ALL_GROUP);
       }
       const taken = groups.some(
         (group) => group !== currentName && group.toLowerCase() === lower,
       );
-      return taken ? "A group with this name already exists." : null;
+      return taken ? t.groupExists : null;
     };
 
     const saveGroup = (
@@ -506,7 +517,7 @@ export function ListsProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      batch.commit().catch(reportError("save the group"));
+      batch.commit().catch(reportError("saveGroup"));
     };
 
     const deleteGroup = (name: string) => {
@@ -521,7 +532,7 @@ export function ListsProvider({ children }: { children: ReactNode }) {
           batch.update(doc(listsCol(owner), list.id), { group: "" });
         }
       }
-      batch.commit().catch(reportError("delete the group"));
+      batch.commit().catch(reportError("deleteGroup"));
     };
 
     const createList = ({ name, icon, iconBackground, group }: NewList) => {
@@ -539,8 +550,22 @@ export function ListsProvider({ children }: { children: ReactNode }) {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-      batch.commit().catch(reportError("create the list"));
+      batch.commit().catch(reportError("createList"));
       return ref.id;
+    };
+
+    // updatedAt stays as is: editing a list doesn't move it to the top.
+    const updateList = (
+      listId: string,
+      { name, icon, iconBackground, group }: NewList,
+    ) => {
+      const owner = requireUid();
+      updateDoc(doc(listsCol(owner), listId), {
+        name: name.trim(),
+        icon,
+        iconBackground,
+        group,
+      }).catch(reportError("saveList"));
     };
 
     const addItem = (listId: string, text: string) => {
@@ -556,7 +581,7 @@ export function ListsProvider({ children }: { children: ReactNode }) {
         totalTasks: increment(1),
         updatedAt: serverTimestamp(),
       });
-      batch.commit().catch(reportError("add the item"));
+      batch.commit().catch(reportError("addItem"));
     };
 
     const sendAttachments = (listId: string, files: PickedFile[]) => {
@@ -605,7 +630,7 @@ export function ListsProvider({ children }: { children: ReactNode }) {
         totalTasks: increment(1),
         updatedAt: serverTimestamp(),
       });
-      batch.commit().catch(reportError("add the event"));
+      batch.commit().catch(reportError("addEvent"));
     };
 
     const editItemText: ListsStore["editItemText"] = (
@@ -629,7 +654,7 @@ export function ListsProvider({ children }: { children: ReactNode }) {
           updatedAt: serverTimestamp(),
         });
       }
-      batch.commit().catch(reportError("edit the item"));
+      batch.commit().catch(reportError("editItem"));
     };
 
     const updateEvent: ListsStore["updateEvent"] = (
@@ -662,7 +687,7 @@ export function ListsProvider({ children }: { children: ReactNode }) {
       batch.update(doc(listsCol(owner), listId), {
         updatedAt: serverTimestamp(),
       });
-      batch.commit().catch(reportError("save the event"));
+      batch.commit().catch(reportError("saveEvent"));
     };
 
     const refreshReminders = () => {
@@ -693,7 +718,7 @@ export function ListsProvider({ children }: { children: ReactNode }) {
         completedTasks: increment(item.done ? -1 : 1),
         updatedAt: serverTimestamp(),
       });
-      batch.commit().catch(reportError("update the item"));
+      batch.commit().catch(reportError("updateItem"));
     };
 
     const ensureLinkPreview = (listId: string, item: ListEntry) => {
@@ -743,9 +768,7 @@ export function ListsProvider({ children }: { children: ReactNode }) {
       };
 
       Promise.all(listIds.map(deleteOne)).catch(
-        reportError(
-          listIds.length === 1 ? "delete the list" : "delete the lists",
-        ),
+        reportError(listIds.length === 1 ? "deleteList" : "deleteLists"),
       );
     };
 
@@ -780,7 +803,7 @@ export function ListsProvider({ children }: { children: ReactNode }) {
             completedTasks: increment(-doneCount),
           });
         }
-        batch.commit().catch(reportError("delete the items"));
+        batch.commit().catch(reportError("deleteItems"));
       });
     };
 
@@ -792,6 +815,7 @@ export function ListsProvider({ children }: { children: ReactNode }) {
       saveGroup,
       deleteGroup,
       createList,
+      updateList,
       addItem,
       sendAttachments,
       addEvent,
@@ -830,7 +854,7 @@ export function ListsProvider({ children }: { children: ReactNode }) {
           error:
             error instanceof Error && error.message.includes("100 MB")
               ? error.message
-              : "Upload failed",
+              : getStrings().list.uploadFailed,
         });
       });
   }
@@ -874,7 +898,7 @@ function addAttachmentItem(
     totalTasks: increment(1),
     updatedAt: serverTimestamp(),
   });
-  batch.commit().catch(reportError("add the attachment"));
+  batch.commit().catch(reportError("addAttachment"));
 }
 
 /** Deletes the stored files of attachments, in the background. */
@@ -903,50 +927,109 @@ export function useLists() {
   return store;
 }
 
-/** Live items of one list, oldest first, like messages in a chat. */
-export function useListItems(listId: string | undefined) {
+/** How many items a list loads at first, and how many more each time. */
+export const ITEMS_PAGE = 40;
+
+/**
+ * Live items of one list, oldest first, like messages in a chat.
+ *
+ * With `paged`, only the newest ITEMS_PAGE items load; `loadMore` adds older
+ * ones (call it when the user scrolls up). Without it, every item loads.
+ */
+export function useListItems(
+  listId: string | undefined,
+  { paged = false }: { paged?: boolean } = {},
+) {
   const { user } = useAuth();
   const uid = user?.uid;
-  const [state, setState] = useState<{ items: ListEntry[]; loading: boolean }>({
-    items: [],
-    loading: true,
-  });
+  const [state, setState] = useState<{
+    listId?: string;
+    items: ListEntry[];
+    loading: boolean;
+    hasMore: boolean;
+  }>({ items: [], loading: true, hasMore: false });
+  // How many of the newest items to load, per list.
+  const [limitFor, setLimitFor] = useState({ listId, count: ITEMS_PAGE });
+  const count = limitFor.listId === listId ? limitFor.count : ITEMS_PAGE;
+  const max = paged ? count : null;
 
   useEffect(() => {
     if (!uid || !listId) return;
     const key = cacheKeys.items(uid, listId);
 
-    // Show this list's items saved on the device while Firestore connects.
+    // Show this list's items saved on the device while Firestore connects
+    // (only on first open; loading more keeps what's already shown).
     let live = false;
-    readCache<ListEntry[]>(key).then((cached) => {
-      if (cached && !live) setState({ items: cached, loading: false });
-    });
+    if (max === null || max === ITEMS_PAGE) {
+      readCache<ListEntry[]>(key).then((cached) => {
+        if (cached && !live) {
+          setState({
+            listId,
+            items: max === null ? cached : cached.slice(-max),
+            loading: false,
+            hasMore: max !== null && cached.length >= max,
+          });
+        }
+      });
+    }
+
+    // Newest first so `limit` keeps the latest ones; shown oldest first.
+    const itemsQuery =
+      max === null
+        ? query(itemsCol(uid, listId), orderBy("createdAt", "desc"))
+        : query(
+            itemsCol(uid, listId),
+            orderBy("createdAt", "desc"),
+            limit(max),
+          );
 
     return onSnapshot(
-      query(itemsCol(uid, listId), orderBy("createdAt")),
+      itemsQuery,
       (snap) => {
         live = true;
-        const items = snap.docs.map((d): ListEntry => {
-          const data = d.data(SNAPSHOT);
-          return {
-            id: d.id,
-            text: data.text ?? "",
-            done: !!data.done,
-            createdAt: toDate(data.createdAt).getTime(),
-            link: data.link ?? undefined,
-            attachment: data.attachment ?? undefined,
-            remindAt: data.remindAt ?? undefined,
-            noReminder: data.noReminder ?? undefined,
-            remindBefore: data.remindBefore ?? undefined,
-            repeat: data.repeat ?? undefined,
-          };
+        const items = snap.docs
+          .map((d): ListEntry => {
+            const data = d.data(SNAPSHOT);
+            return {
+              id: d.id,
+              text: data.text ?? "",
+              done: !!data.done,
+              createdAt: toDate(data.createdAt).getTime(),
+              link: data.link ?? undefined,
+              attachment: data.attachment ?? undefined,
+              remindAt: data.remindAt ?? undefined,
+              noReminder: data.noReminder ?? undefined,
+              remindBefore: data.remindBefore ?? undefined,
+              repeat: data.repeat ?? undefined,
+            };
+          })
+          .reverse();
+        setState({
+          listId,
+          items,
+          loading: false,
+          hasMore: max !== null && snap.size >= max,
         });
-        setState({ items, loading: false });
+        // The cache keeps what was loaded: the newest items at least.
         writeCache(key, items);
       },
-      reportError("load the items"),
+      reportError("loadItems"),
     );
-  }, [uid, listId]);
+  }, [uid, listId, max]);
 
-  return state;
+  const current = state.listId === listId;
+  const loadMore = useCallback(() => {
+    if (!current || !state.hasMore) return;
+    setLimitFor({ listId, count: count + ITEMS_PAGE });
+  }, [current, state.hasMore, listId, count]);
+
+  return {
+    items: current ? state.items : [],
+    loading: !current || state.loading,
+    hasMore: current && state.hasMore,
+    // True while older items are on their way after loadMore.
+    loadingMore:
+      current && paged && state.hasMore && state.items.length < count,
+    loadMore,
+  };
 }

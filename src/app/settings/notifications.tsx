@@ -4,7 +4,6 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Switch,
   Text,
   View,
 } from "react-native";
@@ -16,6 +15,7 @@ import {
   SettingRow,
   SettingsPage,
 } from "@/components/settings/settings-ui";
+import { ThemedSwitch } from "@/components/ui/themed-switch";
 import { useWhatsAppColors } from "@/constants/whatsapp";
 import { AlarmSound } from "@/modules/alarm-sound/src";
 import {
@@ -26,6 +26,7 @@ import {
   requestReminderPermission,
   shouldOfferExactAlarms,
 } from "@/lib/reminders";
+import { useStrings } from "@/lib/i18n";
 import { useSettings, type Settings } from "@/lib/settings-provider";
 
 const SNOOZE_OPTIONS = [5, 10, 15, 30];
@@ -35,6 +36,7 @@ export default function NotificationSettingsScreen() {
   const { settings, updateSettings } = useSettings();
   const enabled = settings.remindersEnabled;
   const sound = useReminderSound();
+  const t = useStrings();
 
   // Android's own picker: alarms, ringtones and notification sounds.
   const chooseSound = () => {
@@ -53,83 +55,81 @@ export default function NotificationSettingsScreen() {
   }, []);
 
   const toggle = (key: keyof Settings, label: string) => (
-    <Switch
+    <ThemedSwitch
       value={!!settings[key]}
       disabled={!enabled}
       onValueChange={(value) => updateSettings({ [key]: value })}
-      trackColor={{ true: colors.accent }}
       accessibilityLabel={label}
     />
   );
 
   return (
-    <SettingsPage title="Notifications">
-      <SectionTitle>Event reminders</SectionTitle>
+    <SettingsPage title={t.notificationSettings.title}>
+      <SectionTitle>{t.notificationSettings.eventReminders}</SectionTitle>
       <SettingRow
         icon="bell"
-        title="Reminders"
-        subtitle="Notify me about my events"
+        title={t.notificationSettings.reminders}
+        subtitle={t.notificationSettings.remindersSubtitle}
         trailing={
-          <Switch
+          <ThemedSwitch
             value={enabled}
             onValueChange={(value) => {
               updateSettings({ remindersEnabled: value });
               // Turning them on is a good moment to ask for permission.
               if (value) requestReminderPermission().catch(() => {});
             }}
-            trackColor={{ true: colors.accent }}
-            accessibilityLabel="Reminders"
+            accessibilityLabel={t.notificationSettings.reminders}
           />
         }
       />
       <SettingRow
         icon="sound"
-        title="Sound"
-        subtitle="Play the notification sound"
-        trailing={toggle("notifySound", "Sound")}
+        title={t.notificationSettings.sound}
+        subtitle={t.notificationSettings.soundSubtitle}
+        trailing={toggle("notifySound", t.notificationSettings.sound)}
       />
       {canUseDeviceSounds && (
         <SettingRow
           icon="bell"
-          title="Reminder sound"
-          subtitle={sound?.title ?? "Default notification sound"}
+          title={t.notificationSettings.reminderSound}
+          subtitle={sound?.title ?? t.notificationSettings.defaultSound}
           onPress={enabled && settings.notifySound ? chooseSound : undefined}
         />
       )}
       {canUseDeviceSounds && sound && enabled && settings.notifySound && (
         <SettingRow
           icon="retry"
-          title="Use the default notification sound"
+          title={t.notificationSettings.useDefaultSound}
           onPress={() => setReminderSound(null).catch(() => {})}
         />
       )}
       <SettingRow
         icon="vibrate"
-        title="Vibrate"
-        subtitle="Vibrate when a reminder arrives"
-        trailing={toggle("notifyVibrate", "Vibrate")}
+        title={t.notificationSettings.vibrate}
+        subtitle={t.notificationSettings.vibrateSubtitle}
+        trailing={toggle("notifyVibrate", t.notificationSettings.vibrate)}
       />
 
       <Divider />
-      <SectionTitle>Alert style</SectionTitle>
+      <SectionTitle>{t.notificationSettings.alertStyle}</SectionTitle>
       {(
         [
           {
             value: false,
-            label: "Banner",
-            hint: "A notification at the top of the screen",
+            label: t.notificationSettings.banner,
+            hint: t.notificationSettings.bannerHint,
           },
           {
             value: true,
-            label: "Full page",
-            hint: "A full-screen alert with Snooze, like an alarm",
+            label: t.notificationSettings.fullPage,
+            hint: t.notificationSettings.fullPageHint,
           },
         ] as const
       ).map((option) => {
         const selected = settings.notifyFullScreen === option.value;
         return (
           <Pressable
-            key={option.label}
+            key={String(option.value)}
             accessibilityRole="radio"
             accessibilityState={{ checked: selected, disabled: !enabled }}
             disabled={!enabled}
@@ -164,13 +164,10 @@ export default function NotificationSettingsScreen() {
         );
       })}
       {settings.notifyFullScreen && (
-        <Footnote>
-          The full page shows while Quick List is open. When it&apos;s closed
-          you get a notification; tapping it opens the full page.
-        </Footnote>
+        <Footnote>{t.notificationSettings.fullPageNote}</Footnote>
       )}
 
-      <SectionTitle>Snooze for</SectionTitle>
+      <SectionTitle>{t.notificationSettings.snoozeFor}</SectionTitle>
       <View accessibilityRole="radiogroup" style={styles.chips}>
         {SNOOZE_OPTIONS.map((minutes) => {
           const selected = settings.snoozeMinutes === minutes;
@@ -178,7 +175,7 @@ export default function NotificationSettingsScreen() {
             <Pressable
               key={minutes}
               accessibilityRole="radio"
-              accessibilityLabel={`${minutes} minutes`}
+              accessibilityLabel={t.notificationSettings.minutes(minutes)}
               accessibilityState={{ checked: selected }}
               disabled={!enabled}
               onPress={() => updateSettings({ snoozeMinutes: minutes })}
@@ -198,7 +195,7 @@ export default function NotificationSettingsScreen() {
                   },
                 ]}
               >
-                {minutes} min
+                {t.notificationSettings.minShort(minutes)}
               </Text>
             </Pressable>
           );
@@ -206,12 +203,12 @@ export default function NotificationSettingsScreen() {
       </View>
 
       <Divider />
-      <SectionTitle>Phone settings</SectionTitle>
+      <SectionTitle>{t.notificationSettings.phoneSettings}</SectionTitle>
       {exactOff && (
         <SettingRow
           icon="clock"
-          title="Get reminders on time"
-          subtitle={'Allow "Alarms & reminders" so reminders aren\'t late'}
+          title={t.notificationSettings.onTime}
+          subtitle={t.notificationSettings.onTimeSubtitle}
           onPress={() =>
             requestExactAlarms()
               .then((granted) => setExactOff(!granted))
@@ -221,15 +218,12 @@ export default function NotificationSettingsScreen() {
       )}
       <SettingRow
         icon="settings"
-        title="Notification settings"
-        subtitle="Open Quick List in your phone's settings"
+        title={t.notificationSettings.openSettings}
+        subtitle={t.notificationSettings.openSettingsSubtitle}
         onPress={() => Linking.openSettings().catch(() => {})}
       />
       {Platform.OS === "ios" && (
-        <Footnote>
-          On iPhone, vibration follows your phone&apos;s Sounds &amp; Haptics
-          settings.
-        </Footnote>
+        <Footnote>{t.notificationSettings.iosVibration}</Footnote>
       )}
     </SettingsPage>
   );

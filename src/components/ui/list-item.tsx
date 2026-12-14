@@ -1,14 +1,21 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon } from "@/components/ui/icon";
-import { useFontScale, useWhatsAppColors } from "@/constants/whatsapp";
+import {
+  useFontScale,
+  useIconBackground,
+  useWhatsAppColors,
+} from "@/constants/whatsapp";
 import { useDateFormatter } from "@/lib/date-format";
 import type { TodoList } from "@/data/todo-lists";
+import { useStrings } from "@/lib/i18n";
 
 type ListItemProps = TodoList & {
   /** True while the home screen is in selection mode. */
   selecting: boolean;
   selected: boolean;
+  /** The list open beside the sidebar (wide web layout). */
+  active?: boolean;
   onPress: () => void;
   onLongPress: () => void;
 };
@@ -16,26 +23,24 @@ type ListItemProps = TodoList & {
 export function ListItem({
   selecting,
   selected,
+  active,
   onPress,
   onLongPress,
   ...list
 }: ListItemProps) {
   const colors = useWhatsAppColors();
+  const iconBackground = useIconBackground();
+  const t = useStrings();
   const fontScale = useFontScale();
   const formatDate = useDateFormatter();
   const remaining = list.totalTasks - list.completedTasks;
-  const allDone = remaining === 0;
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${list.name}, ${remaining} items left`}
+      accessibilityLabel={t.home.listLabel(list.name, remaining)}
       accessibilityState={selecting ? { selected } : undefined}
-      accessibilityHint={
-        selecting
-          ? "Selects or deselects this list"
-          : "Opens the list. Long press to select lists."
-      }
+      accessibilityHint={selecting ? t.home.selectHint : t.home.openHint}
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={300}
@@ -44,13 +49,16 @@ export function ListItem({
         <View
           style={[
             styles.row,
-            pressed && { backgroundColor: colors.pressed },
+            (pressed || active) && { backgroundColor: colors.pressed },
             selected && { backgroundColor: colors.selectedRow },
           ]}
         >
           <View>
             <View
-              style={[styles.avatar, { backgroundColor: list.iconBackground }]}
+              style={[
+                styles.avatar,
+                { backgroundColor: iconBackground(list.iconBackground) },
+              ]}
             >
               <Text style={styles.icon}>{list.icon}</Text>
             </View>
@@ -90,12 +98,6 @@ export function ListItem({
             </View>
 
             <View style={styles.line}>
-              <Icon
-                name="check"
-                size={16}
-                color={allDone ? colors.tickDone : colors.tick}
-                style={styles.tick}
-              />
               <Text
                 numberOfLines={1}
                 style={[
@@ -107,7 +109,7 @@ export function ListItem({
                   },
                 ]}
               >
-                {list.preview}
+                {list.preview || t.list.noItems}
               </Text>
             </View>
           </View>
@@ -165,9 +167,6 @@ const styles = StyleSheet.create({
   time: {
     marginLeft: 8,
     fontSize: 12,
-  },
-  tick: {
-    marginRight: 4,
   },
   preview: {
     flex: 1,

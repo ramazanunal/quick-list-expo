@@ -4,6 +4,7 @@ import * as Sharing from "expo-sharing";
 import { Share } from "react-native";
 
 import type { Attachment } from "@/data/todo-lists";
+import { getStrings } from "@/lib/i18n";
 
 /** Opens the phone's share sheet with plain text. */
 export async function shareText(text: string) {
@@ -20,7 +21,7 @@ export async function copyText(text: string) {
  */
 export async function shareAttachment(attachment: Attachment) {
   if (!(await Sharing.isAvailableAsync())) {
-    throw new Error("Sharing isn't available on this device.");
+    throw new Error(getStrings().media.noSharing);
   }
   const folder = new Directory(Paths.cache, "share");
   if (folder.exists) folder.delete();
@@ -34,6 +35,6 @@ export async function shareAttachment(attachment: Attachment) {
   );
   await Sharing.shareAsync(file.uri, {
     mimeType: attachment.mimeType,
-    dialogTitle: "Share",
+    dialogTitle: getStrings().media.share,
   });
 }

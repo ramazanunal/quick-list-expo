@@ -7,6 +7,7 @@ import {
 } from "firebase/auth";
 
 import { auth } from "@/lib/firebase-auth";
+import { getStrings, type Strings } from "@/lib/i18n";
 
 export const MIN_PASSWORD_LENGTH = 8;
 
@@ -15,20 +16,22 @@ export const MIN_PASSWORD_LENGTH = 8;
  * in Firebase console > Authentication > Settings, which enforces them on the
  * server too.
  */
-export const PASSWORD_RULES: { label: string; test: (p: string) => boolean }[] =
-  [
-    {
-      label: `At least ${MIN_PASSWORD_LENGTH} characters`,
-      test: (p) => p.length >= MIN_PASSWORD_LENGTH,
-    },
-    { label: "An uppercase letter", test: (p) => /\p{Lu}/u.test(p) },
-    { label: "A lowercase letter", test: (p) => /\p{Ll}/u.test(p) },
-    { label: "A number", test: (p) => /\d/.test(p) },
-    {
-      label: "A symbol, like ! @ # ?",
-      test: (p) => /[^\p{L}\p{N}\s]/u.test(p),
-    },
-  ];
+export const PASSWORD_RULES: {
+  label: (t: Strings) => string;
+  test: (p: string) => boolean;
+}[] = [
+  {
+    label: (t) => t.password.minLength(MIN_PASSWORD_LENGTH),
+    test: (p) => p.length >= MIN_PASSWORD_LENGTH,
+  },
+  { label: (t) => t.password.uppercase, test: (p) => /\p{Lu}/u.test(p) },
+  { label: (t) => t.password.lowercase, test: (p) => /\p{Ll}/u.test(p) },
+  { label: (t) => t.password.number, test: (p) => /\d/.test(p) },
+  {
+    label: (t) => t.password.symbol,
+    test: (p) => /[^\p{L}\p{N}\s]/u.test(p),
+  },
+];
 
 export const isStrongPassword = (password: string) =>
   PASSWORD_RULES.every((rule) => rule.test(password));
@@ -57,33 +60,35 @@ export async function resetPassword(email: string) {
 
 /** A message for the user explaining why an email auth call failed. */
 export function emailAuthErrorMessage(error: unknown) {
+  const t = getStrings();
+  const e = t.authErrors;
   if (!(error instanceof FirebaseError)) {
-    return error instanceof Error ? error.message : "Please try again.";
+    return error instanceof Error ? error.message : t.common.tryAgain;
   }
   switch (error.code) {
     case "auth/invalid-email":
-      return "That email address doesn't look right.";
+      return e.invalidEmail;
     case "auth/missing-password":
-      return "Enter your password.";
+      return e.missingPassword;
     case "auth/invalid-credential":
     case "auth/wrong-password":
     case "auth/user-not-found":
-      return "Wrong email or password.";
+      return e.wrongPassword;
     case "auth/email-already-in-use":
-      return "An account with this email already exists. Sign in instead.";
+      return e.emailInUse;
     case "auth/weak-password":
     case "auth/password-does-not-meet-requirements":
-      return "Choose a stronger password that meets every requirement listed.";
+      return e.weakPassword;
     case "auth/too-many-requests":
-      return "Too many attempts. Wait a moment and try again.";
+      return e.tooManyRequests;
     case "auth/network-request-failed":
-      return "No connection. Check your internet and try again.";
+      return e.network;
     case "auth/requires-recent-login":
-      return "For your security, confirm it's you and try again.";
+      return e.recentLogin;
     case "auth/user-mismatch":
-      return "That's a different account from the one you're signed in with.";
+      return e.userMismatch;
     case "auth/operation-not-allowed":
-      return "Email sign-in isn't enabled for this app yet.";
+      return e.notAllowed;
     default:
       return error.message;
   }

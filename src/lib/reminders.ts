@@ -6,7 +6,13 @@ import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 
 import { AlarmSound, type DeviceSound } from "@/modules/alarm-sound/src";
+import { getStrings } from "@/lib/i18n";
 import { offsetLabel } from "@/lib/reminder-offsets";
+import {
+  addWebReminder,
+  clearWebReminders,
+  setWebReminders,
+} from "@/lib/web-reminder-timer";
 
 /** One event reminder, mirrored in users/{uid}/reminders/{itemId}. */
 export type Reminder = {
@@ -31,6 +37,8 @@ export type ReminderPrefs = {
   vibrate: boolean;
   /** Show a full-page alert instead of a banner (in the app). */
   fullScreen: boolean;
+  /** App language: notification text is written in it. */
+  language: string;
 };
 
 let prefs: ReminderPrefs = {
@@ -38,6 +46,7 @@ let prefs: ReminderPrefs = {
   sound: true,
   vibrate: true,
   fullScreen: false,
+  language: "en",
 };
 /** The last reminders synced, so a settings change can reschedule them. */
 let latest: Reminder[] | null = null;
@@ -52,10 +61,13 @@ export function setReminderPrefs(next: ReminderPrefs) {
     next.enabled === prefs.enabled &&
     next.sound === prefs.sound &&
     next.vibrate === prefs.vibrate &&
-    next.fullScreen === prefs.fullScreen
+    next.fullScreen === prefs.fullScreen &&
+    next.language === prefs.language
   ) {
     return;
   }
+  // Channel names are shown in the phone's settings: rename them too.
+  if (next.language !== prefs.language) channelReady = null;
   prefs = next;
   if (latest) {
     syncReminders(latest).catch((error) =>
@@ -68,28 +80,33 @@ export function setReminderPrefs(next: ReminderPrefs) {
  * Android fixes sound and vibration per channel once it's created, so each
  * combination gets its own channel; reminders use the one matching prefs.
  */
-const CHANNELS = [
+const CHANNELS: {
+  id: string;
+  name: keyof ReturnType<typeof getStrings>["reminders"]["channels"];
+  sound: boolean;
+  vibrate: boolean;
+}[] = [
   {
     id: "event-reminders",
-    name: "Event reminders",
+    name: "all",
     sound: true,
     vibrate: true,
   },
   {
     id: "event-reminders-sound",
-    name: "Event reminders (no vibration)",
+    name: "soundOnly",
     sound: true,
     vibrate: false,
   },
   {
     id: "event-reminders-vibrate",
-    name: "Event reminders (vibrate only)",
+    name: "vibrateOnly",
     sound: false,
     vibrate: true,
   },
   {
     id: "event-reminders-quiet",
-    name: "Event reminders (silent)",
+    name: "silent",
     sound: false,
     vibrate: false,
   },
@@ -163,7 +180,7 @@ async function ensureCustomChannel(sound: DeviceSound, vibrate: boolean) {
   if (customChannel === id) return id;
   await AlarmSound!.createChannel(
     id,
-    `Event reminders (${sound.title})`,
+    getStrings().reminders.customChannel(sound.title),
     sound.uri,
     vibrate,
   );
@@ -245,7 +262,7 @@ function ensureChannel() {
   channelReady ??= Promise.all([
     ...CHANNELS.map((channel) =>
       Notifications.setNotificationChannelAsync(channel.id, {
-        name: channel.name,
+        name: getStrings().reminders.channels[channel.name],
         importance: AndroidImportance.HIGH,
         // Leaving sound out uses the phone's default sound; null is silent.
         // (A string would name a custom sound file bundled with the app.)
@@ -266,7 +283,17 @@ function ensureChannel() {
 
 /** Asks for notification permission if needed. Resolves true if allowed. */
 export async function requestReminderPermission() {
-  if (Platform.OS === "web") return false;
+  if (Platform.OS === "web") {
+    // Reminders show in the open tab either way; browser notifications also
+    // reach the user when the tab is in the background.
+    if (
+      typeof Notification !== "undefined" &&
+      Notification.permission === "default"
+    ) {
+      await Notification.requestPermission().catch(() => {});
+    }
+    return true;
+  }
   await ensureChannel();
   const current = await Notifications.getPermissionsAsync();
   if (current.granted) return true;
@@ -304,7 +331,31 @@ export async function requestExactAlarms() {
  */
 export async function syncReminders(reminders: Reminder[]) {
   latest = reminders;
-  if (Platform.OS === "web") return;
+  if (Platform.OS === "web") {
+    setWebReminders(
+      ID_PREFIX,
+      prefs.enabled
+        ? reminders.map((reminder) => ({
+            id: `${ID_PREFIX}${reminder.itemId}-${reminder.occurrence}`,
+            at: reminder.remindAt,
+            fire: () =>
+              showOnWeb(
+                {
+                  kind: "reminder",
+                  listId: reminder.listId,
+                  itemId: reminder.itemId,
+                  title: reminder.title,
+                  minutesBefore: reminder.minutesBefore,
+                  occurrence: reminder.occurrence,
+                  fullScreen: prefs.fullScreen,
+                },
+                startsLabel(reminder.minutesBefore),
+              ),
+          }))
+        : [],
+    );
+    return;
+  }
   const permission = await Notifications.getPermissionsAsync();
   if (!permission.granted) return;
   await ensureChannel();
@@ -329,10 +380,7 @@ export async function syncReminders(reminders: Reminder[]) {
           identifier: `${ID_PREFIX}${reminder.itemId}-${reminder.occurrence}`,
           content: {
             title: reminder.title,
-            body:
-              reminder.minutesBefore === 0
-                ? "Starting now · Quick List"
-                : `Starts in ${offsetLabel(reminder.minutesBefore)} · Quick List`,
+            body: `${startsLabel(reminder.minutesBefore)} · Quick List`,
             sound: prefs.sound,
             data: {
               kind: "reminder",
@@ -354,9 +402,28 @@ export async function syncReminders(reminders: Reminder[]) {
   );
 }
 
+/** "Starting now" or "Starts in 15 min", in the app's language. */
+export function startsLabel(minutesBefore: number) {
+  const t = getStrings().reminders;
+  return minutesBefore === 0
+    ? t.startingNow
+    : t.startsIn(offsetLabel(minutesBefore));
+}
+
 /** Reminds again in `minutes`, e.g. from the full-page alert's Snooze. */
 export async function snoozeReminder(reminder: ReminderData, minutes: number) {
-  if (Platform.OS === "web") return;
+  if (Platform.OS === "web") {
+    addWebReminder({
+      id: `${SNOOZE_PREFIX}${reminder.itemId}-${Date.now()}`,
+      at: Date.now() + minutes * 60_000,
+      fire: () =>
+        showOnWeb(
+          { ...reminder, fullScreen: prefs.fullScreen },
+          getStrings().reminders.snoozed,
+        ),
+    });
+    return;
+  }
   await ensureChannel();
   const channel = await channelFor(prefs);
   await Notifications.scheduleNotificationAsync({
@@ -364,7 +431,7 @@ export async function snoozeReminder(reminder: ReminderData, minutes: number) {
     identifier: `${SNOOZE_PREFIX}${reminder.itemId}-${Date.now()}`,
     content: {
       title: reminder.title,
-      body: `Snoozed reminder · Quick List`,
+      body: `${getStrings().reminders.snoozed} · Quick List`,
       sound: prefs.sound,
       data: {
         ...reminder,
@@ -379,10 +446,67 @@ export async function snoozeReminder(reminder: ReminderData, minutes: number) {
   });
 }
 
+/**
+ * A reminder that's due on the web: a browser notification (if allowed),
+ * and the full-page alert if chosen, or if the browser can't notify.
+ */
+function showOnWeb(reminder: ReminderData, body: string) {
+  const canNotify =
+    typeof Notification !== "undefined" &&
+    Notification.permission === "granted";
+  const fullPage = (reminder.fullScreen || !canNotify) && !!alertListener;
+  if (canNotify && (!fullPage || document.hidden)) {
+    const notification = new Notification(reminder.title, {
+      body: `${body} · Quick List`,
+      tag: `${reminder.itemId}-${reminder.occurrence}`,
+      silent: !prefs.sound,
+      requireInteraction: true,
+    });
+    notification.onclick = () => {
+      window.focus();
+      notification.close();
+      alertListener?.(reminder, false);
+    };
+  }
+  if (fullPage) alertListener!(reminder, true);
+  if (prefs.sound && !document.hidden) playChime();
+}
+
+/** A short two-note chime for reminders in the open tab (web only). */
+function playChime() {
+  try {
+    const Context =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    if (!Context) return;
+    const audio = new Context();
+    [880, 1175].forEach((frequency, index) => {
+      const start = audio.currentTime + index * 0.22;
+      const tone = audio.createOscillator();
+      const gain = audio.createGain();
+      tone.type = "sine";
+      tone.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.25, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.5);
+      tone.connect(gain).connect(audio.destination);
+      tone.start(start);
+      tone.stop(start + 0.5);
+    });
+    setTimeout(() => audio.close().catch(() => {}), 1500);
+  } catch {
+    // Browsers may block sound until the page has been clicked.
+  }
+}
+
 /** Cancels every reminder on this device, e.g. when signing out. */
 export async function cancelAllReminders() {
   latest = null;
-  if (Platform.OS === "web") return;
+  if (Platform.OS === "web") {
+    clearWebReminders();
+    return;
+  }
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   await Promise.all(
     scheduled
@@ -410,9 +534,7 @@ export async function addToPhoneCalendar(event: {
   if (Platform.OS === "web") return false;
   const permission = await Calendar.requestCalendarPermissions(true);
   if (!permission.granted) {
-    throw new Error(
-      "Quick List needs access to your calendar to add events. You can allow it in your phone's settings.",
-    );
+    throw new Error(getStrings().permissions.calendar);
   }
 
   let calendar: Calendar.ExpoCalendar | undefined;

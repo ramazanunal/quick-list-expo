@@ -15,6 +15,7 @@ import { useWhatsAppColors } from "@/constants/whatsapp";
 import { useChatColors } from "@/lib/chat-theme";
 import type { Attachment } from "@/data/todo-lists";
 import { formatBytes, formatDuration } from "@/lib/attachments";
+import { useStrings } from "@/lib/i18n";
 
 /** Width of media inside a bubble, like WhatsApp's fixed-size photos. */
 export const MEDIA_WIDTH = 250;
@@ -50,11 +51,12 @@ function MediaPreview({
   // Keep tall photos from taking over the screen, like WhatsApp.
   const aspectRatio = Math.max(width / height, 0.6);
   const isVideo = attachment.kind === "video";
+  const t = useStrings();
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={isVideo ? "Play video" : "Open photo"}
+      accessibilityLabel={isVideo ? t.media.playVideo : t.media.openPhoto}
       disabled={disabled}
       onPress={() => onOpenMedia(attachment)}
       onLongPress={onLongPress}
@@ -99,6 +101,7 @@ const SPEEDS = [1, 1.5, 2];
  */
 function AudioAttachment({ attachment, disabled }: AttachmentViewProps) {
   const colors = useWhatsAppColors();
+  const t = useStrings();
   const chat = useChatColors();
   // Load the audio only when first played, so long lists stay light.
   const player = useAudioPlayer(null, { updateInterval: 100 });
@@ -154,7 +157,7 @@ function AudioAttachment({ attachment, disabled }: AttachmentViewProps) {
     <View style={styles.audio}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={status.playing ? "Pause" : "Play"}
+        accessibilityLabel={status.playing ? t.media.pause : t.media.play}
         disabled={disabled}
         hitSlop={8}
         onPress={toggle}
@@ -182,7 +185,7 @@ function AudioAttachment({ attachment, disabled }: AttachmentViewProps) {
         )}
         <Pressable
           accessibilityRole="adjustable"
-          accessibilityLabel="Playback position"
+          accessibilityLabel={t.media.position}
           accessibilityValue={{
             min: 0,
             max: 100,
@@ -219,8 +222,8 @@ function AudioAttachment({ attachment, disabled }: AttachmentViewProps) {
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Playback speed ${speed} times`}
-        accessibilityHint="Changes the playback speed"
+        accessibilityLabel={t.media.speed(speed)}
+        accessibilityHint={t.media.speedHint}
         disabled={disabled}
         hitSlop={8}
         onPress={changeSpeed}
@@ -251,13 +254,14 @@ function FileAttachment({
   onLongPress,
 }: AttachmentViewProps) {
   const colors = useWhatsAppColors();
+  const t = useStrings();
   const chat = useChatColors();
   const extension = attachment.name.split(".").pop()?.toUpperCase() ?? "";
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Open ${attachment.name}`}
+      accessibilityLabel={t.media.open(attachment.name)}
       disabled={disabled}
       onPress={() => WebBrowser.openBrowserAsync(attachment.url)}
       onLongPress={onLongPress}

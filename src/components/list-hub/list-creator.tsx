@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,8 +9,11 @@ import {
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
-import { useWhatsAppColors } from "@/constants/whatsapp";
+import { SheetModal } from "@/components/ui/sheet-modal";
+import { useIconBackground, useWhatsAppColors } from "@/constants/whatsapp";
 import { ALL_GROUP, useLists } from "@/data/lists-store";
+import type { TodoList } from "@/data/todo-lists";
+import { useStrings } from "@/lib/i18n";
 
 const ICONS = [
   { icon: "📝", background: "#E4F0FC" },
@@ -32,43 +34,65 @@ type ListCreatorProps = {
   visible: boolean;
   /** Group to preselect, e.g. the filter currently shown. */
   initialGroup: string;
+  /** The list to edit; leave out to create a new list. */
+  list?: TodoList;
   onClose: () => void;
   onCreated: (id: string) => void;
 };
 
 export function ListCreator(props: ListCreatorProps) {
   return (
-    <Modal
-      visible={props.visible}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={props.onClose}
-    >
+    <SheetModal visible={props.visible} onClose={props.onClose}>
       {props.visible && <ListForm {...props} />}
-    </Modal>
+    </SheetModal>
   );
 }
 
-function ListForm({ initialGroup, onClose, onCreated }: ListCreatorProps) {
+function ListForm({
+  initialGroup,
+  list,
+  onClose,
+  onCreated,
+}: ListCreatorProps) {
   const colors = useWhatsAppColors();
-  const { groups, createList } = useLists();
+  const iconBackground = useIconBackground();
+  const t = useStrings();
+  const { groups, createList, updateList } = useLists();
 
-  const [name, setName] = useState("");
-  const [iconIndex, setIconIndex] = useState(0);
+  // An edited list keeps its icon even if it's not one of today's choices.
+  const [icons] = useState(() =>
+    list && !ICONS.some((o) => o.icon === list.icon)
+      ? [{ icon: list.icon, background: list.iconBackground }, ...ICONS]
+      : ICONS,
+  );
+  const [name, setName] = useState(list?.name ?? "");
+  const [iconIndex, setIconIndex] = useState(() =>
+    list
+      ? Math.max(
+          icons.findIndex((o) => o.icon === list.icon),
+          0,
+        )
+      : 0,
+  );
   const [group, setGroup] = useState(
-    initialGroup === ALL_GROUP ? "" : initialGroup,
+    list ? list.category : initialGroup === ALL_GROUP ? "" : initialGroup,
   );
 
   const canCreate = name.trim().length > 0;
-  const { icon, background } = ICONS[iconIndex];
+  const { icon, background } = icons[iconIndex];
 
   const create = () => {
     if (!canCreate) return;
-    const id = createList({ name, icon, iconBackground: background, group });
-    onCreated(id);
+    const input = { name, icon, iconBackground: background, group };
+    if (list) {
+      updateList(list.id, input);
+      onClose();
+    } else {
+      onCreated(createList(input));
+    }
   };
 
-  const groupOptions = [{ label: "None", value: "" }].concat(
+  const groupOptions = [{ label: t.home.noGroup, value: "" }].concat(
     groups.map((g) => ({ label: g, value: g })),
   );
 
@@ -80,11 +104,11 @@ function ListForm({ initialGroup, onClose, onCreated }: ListCreatorProps) {
         <View style={[styles.header, { borderBottomColor: colors.divider }]}>
           <Pressable accessibilityRole="button" hitSlop={10} onPress={onClose}>
             <Text style={[styles.headerButton, { color: colors.accent }]}>
-              Cancel
+              {t.common.cancel}
             </Text>
           </Pressable>
           <Text style={[styles.headerTitle, { color: colors.headerText }]}>
-            New list
+            {list ? t.home.editList : t.home.newList}
           </Text>
           <Pressable
             accessibilityRole="button"
@@ -101,7 +125,7 @@ function ListForm({ initialGroup, onClose, onCreated }: ListCreatorProps) {
                 !canCreate && styles.disabled,
               ]}
             >
-              Create
+              {list ? t.common.save : t.home.create}
             </Text>
           </Pressable>
         </View>
@@ -111,13 +135,18 @@ function ListForm({ initialGroup, onClose, onCreated }: ListCreatorProps) {
           contentContainerStyle={styles.body}
         >
           <View style={styles.nameRow}>
-            <View style={[styles.preview, { backgroundColor: background }]}>
+            <View
+              style={[
+                styles.preview,
+                { backgroundColor: iconBackground(background) },
+              ]}
+            >
               <Text style={styles.previewIcon}>{icon}</Text>
             </View>
             <TextInput
-              accessibilityLabel="List name"
+              accessibilityLabel={t.home.listName}
               autoFocus
-              placeholder="List name"
+              placeholder={t.home.listName}
               placeholderTextColor={colors.subText}
               value={name}
               maxLength={40}
@@ -134,9 +163,11 @@ function ListForm({ initialGroup, onClose, onCreated }: ListCreatorProps) {
             />
           </View>
 
-          <Text style={[styles.label, { color: colors.subText }]}>Icon</Text>
+          <Text style={[styles.label, { color: colors.subText }]}>
+            {t.home.icon}
+          </Text>
           <View style={styles.iconGrid}>
-            {ICONS.map((option, index) => {
+            {icons.map((option, index) => {
               const selected = index === iconIndex;
               return (
                 <Pressable
@@ -147,7 +178,7 @@ function ListForm({ initialGroup, onClose, onCreated }: ListCreatorProps) {
                   onPress={() => setIconIndex(index)}
                   style={[
                     styles.iconOption,
-                    { backgroundColor: option.background },
+                    { backgroundColor: iconBackground(option.background) },
                     selected && { borderColor: colors.accent },
                   ]}
                 >
@@ -157,7 +188,9 @@ function ListForm({ initialGroup, onClose, onCreated }: ListCreatorProps) {
             })}
           </View>
 
-          <Text style={[styles.label, { color: colors.subText }]}>Group</Text>
+          <Text style={[styles.label, { color: colors.subText }]}>
+            {t.home.group}
+          </Text>
           <View style={styles.chips}>
             {groupOptions.map((option) => {
               const selected = option.value === group;

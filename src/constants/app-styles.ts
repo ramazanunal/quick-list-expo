@@ -195,8 +195,190 @@ export const APP_STYLES: AppStyle[] = [
   },
 ];
 
-export function findAppStyle(id: string) {
+/**
+ * A style the user made (Settings → Theme → Create): a name and four
+ * colors. The rest of its light and dark palettes are worked out from them.
+ */
+export type StyleColors = {
+  accent: string;
+  wallpaper: string;
+  bubble: string;
+  bubbleText: string;
+};
+
+export type CustomStyle = StyleColors & {
+  id: string;
+  name: string;
+  /**
+   * The user's own dark mode colors. Left out (never undefined: Firestore
+   * rejects that) to work dark mode out from the light colors.
+   */
+  dark?: StyleColors;
+};
+
+export const CUSTOM_PREFIX = "custom-";
+
+export function newCustomStyleId() {
+  return `${CUSTOM_PREFIX}${Date.now().toString(36)}`;
+}
+
+export function findAppStyle(id: string, custom: CustomStyle[] = []): AppStyle {
+  const own = custom.find((style) => style.id === id);
+  if (own) return buildCustomStyle(own);
   return APP_STYLES.find((style) => style.id === id) ?? APP_STYLES[0];
+}
+
+// ---- Color math for custom styles ---------------------------------------------
+
+type RGB = [number, number, number];
+
+function toRgb(hex: string): RGB {
+  const n = parseInt(hex.replace("#", "").slice(0, 6), 16) || 0;
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function toHex([r, g, b]: RGB) {
+  return `#${[r, g, b]
+    .map((v) => Math.round(v).toString(16).padStart(2, "0"))
+    .join("")}`;
+}
+
+/** `amount` of the way from color a to color b (0 = a, 1 = b). */
+export function mix(a: string, b: string, amount: number) {
+  const [x, y] = [toRgb(a), toRgb(b)];
+  return toHex(x.map((v, i) => v + (y[i] - v) * amount) as RGB);
+}
+
+function rgba(hex: string, alpha: number) {
+  const [r, g, b] = toRgb(hex);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+export function isLightColor(hex: string) {
+  const [r, g, b] = toRgb(hex);
+  return r * 0.299 + g * 0.587 + b * 0.114 > 160;
+}
+
+const WHITE = "#FFFFFF";
+const BLACK = "#000000";
+const DARK_BASE = "#0E1316";
+
+function luminance(hex: string) {
+  const [r, g, b] = toRgb(hex);
+  return (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+}
+
+/**
+ * Full palettes from a custom style's four colors, so the whole app takes
+ * them on: headers, pages and fields are tinted with the wallpaper color,
+ * buttons, icons and selections use the accent. Light mode keeps the list
+ * colors as chosen; dark mode keeps their hue on dark backgrounds.
+ */
+export function buildCustomStyle(style: CustomStyle): AppStyle {
+  const { accent, wallpaper, bubble, bubbleText } = style;
+
+  // Light: pale versions of the wallpaper, so dark text stays readable.
+  const tint = (amount: number) => mix(wallpaper, WHITE, amount);
+  const deep = mix(accent, BLACK, 0.45);
+  const light: StylePalette = {
+    accent,
+    icon: accent,
+    headerIcon: deep,
+    header: tint(0.7),
+    background: tint(0.9),
+    inputBar: tint(0.78),
+    input: WHITE,
+    search: tint(0.8),
+    chip: tint(0.8),
+    chipSelected: mix(accent, WHITE, 0.78),
+    chipTextSelected: deep,
+    divider: tint(0.65),
+    pressed: tint(0.82),
+    selectedRow: rgba(accent, 0.16),
+    tickDone: accent,
+    badgeText: isLightColor(accent) ? "#111B21" : WHITE,
+    wallpaper,
+    bubble,
+    bubbleText,
+  };
+
+  if (style.dark) {
+    return {
+      id: style.id,
+      name: style.name,
+      light,
+      dark: darkPalette(style.dark),
+    };
+  }
+
+  // Dark: deep versions of the wallpaper, so light text stays readable.
+  const shade = (amount: number) => mix(wallpaper, DARK_BASE, amount);
+  const darkAccent =
+    luminance(accent) > 0.45 ? accent : mix(accent, WHITE, 0.3);
+  const darkBubble =
+    luminance(bubble) > 0.4 ? mix(bubble, BLACK, 0.65) : bubble;
+  const dark: StylePalette = {
+    accent: darkAccent,
+    icon: darkAccent,
+    headerIcon: mix(accent, WHITE, 0.8),
+    header: shade(0.78),
+    background: shade(0.88),
+    inputBar: shade(0.9),
+    input: shade(0.78),
+    search: shade(0.78),
+    chip: shade(0.78),
+    chipSelected: mix(accent, DARK_BASE, 0.6),
+    chipTextSelected: mix(accent, WHITE, 0.8),
+    divider: shade(0.72),
+    pressed: shade(0.75),
+    selectedRow: rgba(darkAccent, 0.2),
+    tickDone: darkAccent,
+    badgeText: DARK_BASE,
+    wallpaper: luminance(wallpaper) > 0.25 ? shade(0.82) : wallpaper,
+    bubble: darkBubble,
+    bubbleText: isLightColor(darkBubble) ? "#111B21" : "#ECEFF1",
+  };
+
+  return { id: style.id, name: style.name, light, dark };
+}
+
+/** Dark palette from colors the user chose for dark mode, used as chosen. */
+function darkPalette(colors: StyleColors): StylePalette {
+  const { accent, wallpaper, bubble, bubbleText } = colors;
+  // Pages and headers stay dark whatever the wallpaper, for light text.
+  const shade = (amount: number) => mix(wallpaper, DARK_BASE, amount);
+  return {
+    accent,
+    icon: accent,
+    headerIcon: mix(accent, WHITE, 0.8),
+    header: shade(0.78),
+    background: shade(0.88),
+    inputBar: shade(0.9),
+    input: shade(0.78),
+    search: shade(0.78),
+    chip: shade(0.78),
+    chipSelected: mix(accent, DARK_BASE, 0.6),
+    chipTextSelected: mix(accent, WHITE, 0.8),
+    divider: shade(0.72),
+    pressed: shade(0.75),
+    selectedRow: rgba(accent, 0.2),
+    tickDone: accent,
+    badgeText: isLightColor(accent) ? DARK_BASE : WHITE,
+    wallpaper,
+    bubble,
+    bubbleText,
+  };
+}
+
+/** The four colors dark mode works out by itself, as a starting point. */
+export function autoDarkColors(style: CustomStyle): StyleColors {
+  const { dark } = buildCustomStyle({ ...style, dark: undefined });
+  return {
+    accent: dark.accent!,
+    wallpaper: dark.wallpaper!,
+    bubble: dark.bubble!,
+    bubbleText: dark.bubbleText!,
+  };
 }
 
 export type FontSizeSetting = "small" | "medium" | "large";

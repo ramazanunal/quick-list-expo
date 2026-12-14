@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { Icon } from "@/components/ui/icon";
 import { useWhatsAppColors } from "@/constants/whatsapp";
+import { useStrings } from "@/lib/i18n";
 
 type ListSearchBarProps = {
   value: string;
@@ -10,13 +11,14 @@ type ListSearchBarProps = {
 
 export function ListSearchBar({ value, onChangeText }: ListSearchBarProps) {
   const colors = useWhatsAppColors();
+  const t = useStrings();
 
   return (
     <View style={[styles.container, { backgroundColor: colors.search }]}>
       <Icon name="search" size={20} color={colors.icon} />
       <TextInput
-        accessibilityLabel="Search lists"
-        placeholder="Search"
+        accessibilityLabel={t.home.searchLists}
+        placeholder={t.home.search}
         placeholderTextColor={colors.subText}
         returnKeyType="search"
         value={value}
@@ -26,7 +28,7 @@ export function ListSearchBar({ value, onChangeText }: ListSearchBarProps) {
       {value.length > 0 && (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Clear search"
+          accessibilityLabel={t.home.clearSearch}
           hitSlop={8}
           onPress={() => onChangeText("")}
           style={styles.clearButton}

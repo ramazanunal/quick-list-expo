@@ -23,12 +23,14 @@ import {
   signUpWithEmail,
 } from "@/lib/email-auth";
 import { signInWithGoogle } from "@/lib/google-sign-in";
+import { useStrings } from "@/lib/i18n";
 
 type Mode = "sign-in" | "sign-up";
 type Busy = "email" | "google" | null;
 
 export default function SignIn() {
   const colors = useWhatsAppColors();
+  const t = useStrings();
   const [mode, setMode] = useState<Mode>("sign-in");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -53,7 +55,7 @@ export default function SignIn() {
       else await signInWithEmail(email, password);
     } catch (error) {
       Alert.alert(
-        signingUp ? "Couldn't create account" : "Couldn't sign in",
+        signingUp ? t.signIn.createFailed : t.signIn.signInFailed,
         emailAuthErrorMessage(error),
       );
       setBusy(null);
@@ -67,8 +69,8 @@ export default function SignIn() {
     } catch (error) {
       console.warn("Google sign-in failed", error);
       Alert.alert(
-        "Couldn't sign in",
-        error instanceof Error ? error.message : "Please try again.",
+        t.signIn.signInFailed,
+        error instanceof Error ? error.message : t.common.tryAgain,
       );
     } finally {
       setBusy(null);
@@ -77,18 +79,15 @@ export default function SignIn() {
 
   const onForgotPassword = async () => {
     if (!email.trim()) {
-      Alert.alert("Reset password", "Enter your email address first.");
+      Alert.alert(t.signIn.resetTitle, t.signIn.enterEmailFirst);
       emailRef.current?.focus();
       return;
     }
     try {
       await resetPassword(email);
-      Alert.alert(
-        "Check your email",
-        `If an account exists for ${email.trim()}, we sent a link to reset its password.`,
-      );
+      Alert.alert(t.signIn.checkEmail, t.signIn.resetSent(email.trim()));
     } catch (error) {
-      Alert.alert("Couldn't send reset email", emailAuthErrorMessage(error));
+      Alert.alert(t.signIn.resetFailed, emailAuthErrorMessage(error));
     }
   };
 
@@ -113,10 +112,10 @@ export default function SignIn() {
               <Text style={styles.logoIcon}>📝</Text>
             </View>
             <Text style={[styles.title, { color: colors.headerText }]}>
-              Welcome to Quick List
+              {t.signIn.welcome}
             </Text>
             <Text style={[styles.subtitle, { color: colors.subText }]}>
-              Your lists, synced across all your devices.
+              {t.signIn.tagline}
             </Text>
           </View>
 
@@ -147,7 +146,7 @@ export default function SignIn() {
                       },
                     ]}
                   >
-                    {value === "sign-in" ? "Sign in" : "Sign up"}
+                    {value === "sign-in" ? t.signIn.signIn : t.signIn.signUp}
                   </Text>
                 </Pressable>
               );
@@ -156,8 +155,8 @@ export default function SignIn() {
 
           {signingUp && (
             <TextInput
-              accessibilityLabel="Name"
-              placeholder="Name (optional)"
+              accessibilityLabel={t.profile.name}
+              placeholder={t.signIn.nameOptional}
               placeholderTextColor={colors.subText}
               autoComplete="name"
               textContentType="name"
@@ -171,8 +170,8 @@ export default function SignIn() {
           )}
           <TextInput
             ref={emailRef}
-            accessibilityLabel="Email"
-            placeholder="Email"
+            accessibilityLabel={t.profile.email}
+            placeholder={t.profile.email}
             placeholderTextColor={colors.subText}
             autoCapitalize="none"
             autoCorrect={false}
@@ -215,7 +214,7 @@ export default function SignIn() {
               <ActivityIndicator color={colors.badgeText} />
             ) : (
               <Text style={[styles.buttonText, { color: colors.badgeText }]}>
-                {signingUp ? "Create account" : "Sign in"}
+                {signingUp ? t.signIn.createAccount : t.signIn.signIn}
               </Text>
             )}
           </Pressable>
@@ -228,7 +227,7 @@ export default function SignIn() {
               style={styles.forgot}
             >
               <Text style={[styles.forgotText, { color: colors.accent }]}>
-                Forgot password?
+                {t.signIn.forgot}
               </Text>
             </Pressable>
           )}
@@ -236,7 +235,7 @@ export default function SignIn() {
           <View style={styles.divider}>
             <View style={[styles.line, { backgroundColor: colors.divider }]} />
             <Text style={[styles.dividerText, { color: colors.subText }]}>
-              or
+              {t.signIn.or}
             </Text>
             <View style={[styles.line, { backgroundColor: colors.divider }]} />
           </View>
@@ -261,7 +260,7 @@ export default function SignIn() {
                   <Text style={styles.googleG}>G</Text>
                 </View>
                 <Text style={[styles.buttonText, { color: colors.headerText }]}>
-                  Continue with Google
+                  {t.signIn.google}
                 </Text>
               </>
             )}

@@ -3,6 +3,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon, type IconName } from "@/components/ui/icon";
 import { useWhatsAppColors } from "@/constants/whatsapp";
+import { useStrings } from "@/lib/i18n";
+import { useWideLayout } from "@/lib/wide-layout";
 
 export type PhotoAction = "camera" | "library" | "google" | "remove";
 
@@ -26,10 +28,12 @@ export function PhotoSheet({
 }: PhotoSheetProps) {
   const colors = useWhatsAppColors();
   const insets = useSafeAreaInsets();
+  const t = useStrings();
+  const wide = useWideLayout();
 
   const actions: { action: PhotoAction; label: string; icon: IconName }[] = [
-    { action: "camera", label: "Camera", icon: "camera" },
-    { action: "library", label: "Gallery", icon: "gallery" },
+    { action: "camera", label: t.photoSheet.camera, icon: "camera" },
+    { action: "library", label: t.photoSheet.gallery, icon: "gallery" },
     ...(canUseGoogle
       ? [
           {
@@ -43,7 +47,7 @@ export function PhotoSheet({
       ? [
           {
             action: "remove" as const,
-            label: "Remove",
+            label: t.common.remove,
             icon: "delete" as const,
           },
         ]
@@ -54,18 +58,19 @@ export function PhotoSheet({
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType={wide ? "fade" : "slide"}
       onRequestClose={onClose}
     >
       <Pressable
-        accessibilityLabel="Close"
-        style={styles.backdrop}
+        accessibilityLabel={t.common.close}
+        style={[styles.backdrop, wide && styles.backdropWide]}
         onPress={onClose}
       >
         {/* Stops taps inside the sheet from closing it. */}
         <Pressable
           style={[
             styles.sheet,
+            wide && styles.sheetWide,
             {
               backgroundColor: colors.header,
               paddingBottom: 24 + insets.bottom,
@@ -76,14 +81,14 @@ export function PhotoSheet({
           <View style={styles.titleRow}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Close"
+              accessibilityLabel={t.common.close}
               hitSlop={12}
               onPress={onClose}
             >
               <Icon name="close" color={colors.headerIcon} />
             </Pressable>
             <Text style={[styles.title, { color: colors.headerText }]}>
-              Profile photo
+              {t.photoSheet.title}
             </Text>
           </View>
 
@@ -95,7 +100,7 @@ export function PhotoSheet({
                   key={action}
                   accessibilityRole="button"
                   accessibilityLabel={
-                    action === "google" ? "Use Google photo" : label
+                    action === "google" ? t.photoSheet.useGoogle : label
                   }
                   onPress={() => {
                     onClose();
@@ -133,6 +138,9 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     backgroundColor: "rgba(0, 0, 0, 0.45)",
   },
+  // Wide web windows: a centered card instead of an edge-to-edge sheet.
+  backdropWide: { justifyContent: "center", alignItems: "center", padding: 24 },
+  sheetWide: { width: "100%", maxWidth: 420, borderRadius: 16 },
   sheet: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,

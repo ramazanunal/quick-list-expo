@@ -10,6 +10,7 @@ import {
   requestReminderPermission,
   shouldOfferExactAlarms,
 } from "@/lib/reminders";
+import { useStrings } from "@/lib/i18n";
 
 /**
  * Creates events the same way everywhere (a list or the calendar): adds the
@@ -17,6 +18,7 @@ import {
  * opens the phone's calendar form if asked. Render `dialogs` in the screen.
  */
 export function useEventCreator() {
+  const t = useStrings();
   const { addEvent, updateEvent, refreshReminders } = useLists();
   const [offerExactAlarms, setOfferExactAlarms] = useState(false);
 
@@ -58,10 +60,7 @@ export function useEventCreator() {
           setOfferExactAlarms(true);
         }
       } else {
-        Alert.alert(
-          "Reminders are off",
-          "Allow notifications for Quick List in your phone's settings to get event reminders.",
-        );
+        Alert.alert(t.calendar.remindersOff, t.calendar.remindersOffMessage);
       }
     }
 
@@ -69,8 +68,8 @@ export function useEventCreator() {
       addToPhoneCalendar({ title, start: when }).catch((error) => {
         console.warn("Couldn't add to calendar", error);
         Alert.alert(
-          "Couldn't add to your calendar",
-          error instanceof Error ? error.message : "Please try again.",
+          t.list.calendarFailed,
+          error instanceof Error ? error.message : t.common.tryAgain,
         );
       });
     }
@@ -79,11 +78,9 @@ export function useEventCreator() {
   const dialogs = (
     <ConfirmDialog
       visible={offerExactAlarms}
-      title="Get reminders on time?"
-      message={
-        'Without the "Alarms & reminders" permission, Android may deliver reminders several minutes late. Turn it on for Quick List on the next screen.'
-      }
-      confirmLabel="Turn on"
+      title={t.calendar.exactTitle}
+      message={t.calendar.exactMessage}
+      confirmLabel={t.calendar.turnOn}
       onConfirm={() =>
         requestExactAlarms()
           // Reschedule so existing reminders use exact timing too.

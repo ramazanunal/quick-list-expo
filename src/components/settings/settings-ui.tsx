@@ -6,6 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Icon, type IconName } from "@/components/ui/icon";
 import { useWhatsAppColors } from "@/constants/whatsapp";
+import { useStrings } from "@/lib/i18n";
 
 /** A settings screen: WhatsApp-style header with a back button, then content. */
 export function SettingsPage({
@@ -19,6 +20,7 @@ export function SettingsPage({
   scroll?: boolean;
 }) {
   const colors = useWhatsAppColors();
+  const t = useStrings();
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -33,7 +35,7 @@ export function SettingsPage({
         <View style={styles.headerRow}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Back"
+            accessibilityLabel={t.common.back}
             hitSlop={12}
             onPress={() => router.back()}
             style={styles.iconButton}
@@ -202,6 +204,7 @@ export function PrimaryButton({
   danger?: boolean;
 }) {
   const colors = useWhatsAppColors();
+  const t = useStrings();
   const inactive = disabled || busy;
   return (
     <Pressable
@@ -216,7 +219,7 @@ export function PrimaryButton({
       ]}
     >
       <Text style={[styles.buttonText, { color: colors.badgeText }]}>
-        {busy ? "Please wait…" : title}
+        {busy ? t.common.pleaseWait : title}
       </Text>
     </Pressable>
   );
