@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Icon } from "@/components/ui/icon";
 import { useWhatsAppColors } from "@/constants/whatsapp";
 import { startOfDay, type DateFormatter } from "@/lib/date-format";
+import { useStrings } from "@/lib/i18n";
 
 /** Per day (start-of-day ms): how many events, and whether all are done. */
 export type DayMarks = Map<number, { count: number; allDone: boolean }>;
@@ -55,6 +56,7 @@ export function MonthGrid({
   onChangeMonth,
 }: MonthGridProps) {
   const colors = useWhatsAppColors();
+  const t = useStrings();
   const shownMonth = new Date(month).getMonth();
   const days = monthDays(month, firstWeekday);
   const weekdays = Array.from({ length: 7 }, (_, i) => (firstWeekday + i) % 7);
@@ -64,7 +66,7 @@ export function MonthGrid({
       <View style={styles.header}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Previous month"
+          accessibilityLabel={t.calendar.previousMonth}
           hitSlop={12}
           onPress={() => onChangeMonth(shiftMonth(month, -1))}
           style={styles.arrow}
@@ -79,7 +81,7 @@ export function MonthGrid({
         </Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Next month"
+          accessibilityLabel={t.calendar.nextMonth}
           hitSlop={12}
           onPress={() => onChangeMonth(shiftMonth(month, 1))}
           style={styles.arrow}
@@ -108,7 +110,7 @@ export function MonthGrid({
           const isSelected = day === selectedDay;
           const mark = marks.get(startOfDay(day));
           const label = `${formatDate.longDate(day)}${
-            mark ? `, ${mark.count} event${mark.count === 1 ? "" : "s"}` : ""
+            mark ? `, ${t.calendar.eventCount(mark.count)}` : ""
           }`;
 
           return (

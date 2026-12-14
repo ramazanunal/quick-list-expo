@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
 import { useDeviceDateSettings } from "@/lib/device-locale";
+import { stringsFor, useLanguage, type Language } from "@/lib/i18n";
 import {
   useSettings,
   type DateFormatSetting,
@@ -9,8 +10,8 @@ import {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The app's language: dates always use English words. */
-const LANGUAGE = "en";
+/** Last resort when the engine rejects a locale. */
+const FALLBACK = "en";
 
 export function startOfDay(ms: number) {
   const date = new Date(ms);
@@ -56,11 +57,11 @@ function regionMainLocale(region: string) {
  * region's main language (Turkey -> tr-TR). Only digits and separators are
  * taken from it, never words.
  */
-function regionalLocale(region: string | null) {
-  if (!region) return LANGUAGE;
-  const english = `${LANGUAGE}-${region}`;
-  if (isUsable(english) && knowsRegion(english, region)) return english;
-  return regionMainLocale(region) ?? LANGUAGE;
+function regionalLocale(region: string | null, language: Language) {
+  if (!region) return language;
+  const tag = `${language}-${region}`;
+  if (isUsable(tag) && knowsRegion(tag, region)) return tag;
+  return regionMainLocale(region) ?? language;
 }
 
 function makeFormat(tag: string, options: Intl.DateTimeFormatOptions) {
@@ -68,7 +69,7 @@ function makeFormat(tag: string, options: Intl.DateTimeFormatOptions) {
     // Uses the phone's local time zone, the same one "today" is based on.
     return new Intl.DateTimeFormat(tag, options);
   } catch {
-    return new Intl.DateTimeFormat(LANGUAGE, options);
+    return new Intl.DateTimeFormat(FALLBACK, options);
   }
 }
 
@@ -122,6 +123,8 @@ type FormatterInput = {
   deviceUses24h: boolean | null;
   dateFormat: DateFormatSetting;
   timeFormat: TimeFormatSetting;
+  /** Language for month and weekday names. */
+  language: Language;
 };
 
 export function createDateFormatter({
@@ -129,8 +132,10 @@ export function createDateFormatter({
   deviceUses24h,
   dateFormat,
   timeFormat,
+  language,
 }: FormatterInput): DateFormatter {
-  const regional = regionalLocale(region);
+  const regional = regionalLocale(region, language);
+  const words = stringsFor(language).dates;
 
   // Time: the setting wins; "auto" follows the phone's 12/24-hour switch.
   const regionUses12h = () => {
@@ -150,8 +155,7 @@ export function createDateFormatter({
         : deviceUses24h !== null
           ? !deviceUses24h
           : regionUses12h();
-  // English locale so 12-hour time always says AM/PM, never a local word.
-  const clock = makeFormat(LANGUAGE, {
+  const clock = makeFormat(language, {
     ...LATN,
     hour: "numeric",
     minute: "2-digit",
@@ -170,7 +174,7 @@ export function createDateFormatter({
       ? regionalShort.format(ms)
       : FIXED_DATE[dateFormat](new Date(ms));
 
-  // Long date in English words, ordered like the numeric format:
+  // Long date in words, ordered like the numeric format:
   // "November 20, 2026" when month comes first, otherwise "20 November 2026".
   const monthFirst =
     dateFormat === "auto"
@@ -185,19 +189,27 @@ export function createDateFormatter({
           }
         })()
       : dateFormat === "mm/dd/yyyy";
-  const englishMonth = makeFormat(LANGUAGE, { month: "long" });
+  const monthName = makeFormat(language, { month: "long" });
+  // Other languages have their own word order ("20. November 2026",
+  // "2026年11月20日"), which Intl knows.
+  const wordDate = makeFormat(language, {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
   const longDate = (ms: number) => {
+    if (language !== "en") return wordDate.format(ms);
     const d = new Date(ms);
-    const month = englishMonth.format(d);
+    const month = monthName.format(d);
     return monthFirst
       ? `${month} ${d.getDate()}, ${d.getFullYear()}`
       : `${d.getDate()} ${month} ${d.getFullYear()}`;
   };
 
-  const shortWeekday = makeFormat(LANGUAGE, { weekday: "short" });
-  const narrowWeekday = makeFormat(LANGUAGE, { weekday: "narrow" });
-  const monthYear = makeFormat(LANGUAGE, { month: "long", year: "numeric" });
-  const longWeekday = makeFormat(LANGUAGE, { weekday: "long" });
+  const shortWeekday = makeFormat(language, { weekday: "short" });
+  const narrowWeekday = makeFormat(language, { weekday: "narrow" });
+  const monthYear = makeFormat(language, { month: "long", year: "numeric" });
+  const longWeekday = makeFormat(language, { weekday: "long" });
   const daysAgo = (ms: number) =>
     Math.round((startOfDay(Date.now()) - startOfDay(ms)) / DAY_MS);
 
@@ -207,22 +219,22 @@ export function createDateFormatter({
     listTimestamp: (ms) => {
       const days = daysAgo(ms);
       if (days <= 0) return clock.format(ms);
-      if (days === 1) return "Yesterday";
+      if (days === 1) return words.yesterday;
       if (days < 7) return shortWeekday.format(ms);
       return shortDate(ms);
     },
     dayLabel: (ms) => {
       const days = daysAgo(ms);
-      if (days <= 0) return "Today";
-      if (days === 1) return "Yesterday";
+      if (days <= 0) return words.today;
+      if (days === 1) return words.yesterday;
       if (days < 7) return longWeekday.format(ms);
       return longDate(ms);
     },
     eventDay: (ms) => {
       const days = daysAgo(ms);
-      if (days === 0) return "Today";
-      if (days === 1) return "Yesterday";
-      if (days === -1) return "Tomorrow";
+      if (days === 0) return words.today;
+      if (days === 1) return words.yesterday;
+      if (days === -1) return words.tomorrow;
       if (Math.abs(days) < 7) return longWeekday.format(ms);
       return longDate(ms);
     },
@@ -234,18 +246,25 @@ export function createDateFormatter({
 }
 
 /**
- * English dates in the user's chosen format (Settings), or in their region's
- * format when set to Automatic.
+ * Dates in the app's language, in the user's chosen format (Settings), or
+ * in their region's format when set to Automatic.
  */
 export function useDateFormatter(): DateFormatter {
   const { region, uses24h: deviceUses24h } = useDeviceDateSettings();
   const { settings } = useSettings();
+  const language = useLanguage();
 
   const { dateFormat, timeFormat } = settings;
 
   return useMemo(
     () =>
-      createDateFormatter({ region, deviceUses24h, dateFormat, timeFormat }),
-    [region, deviceUses24h, dateFormat, timeFormat],
+      createDateFormatter({
+        region,
+        deviceUses24h,
+        dateFormat,
+        timeFormat,
+        language,
+      }),
+    [region, deviceUses24h, dateFormat, timeFormat, language],
   );
 }

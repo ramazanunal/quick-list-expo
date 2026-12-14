@@ -22,6 +22,8 @@ import { useEventCreator } from "@/hooks/use-event-creator";
 import { startOfDay, useDateFormatter } from "@/lib/date-format";
 import { useDeviceDateSettings } from "@/lib/device-locale";
 import { occurrences } from "@/lib/repeat";
+import { useStrings } from "@/lib/i18n";
+import { useWideLayout } from "@/lib/wide-layout";
 
 type Tab = "calendar" | "events";
 
@@ -35,11 +37,14 @@ type EventsFilter = "upcoming" | "past";
 
 export default function CalendarScreen() {
   const colors = useWhatsAppColors();
+  const t = useStrings();
   const formatDate = useDateFormatter();
   const { firstWeekday } = useDeviceDateSettings();
   const { events, lists } = useLists();
   const [tab, setTab] = useState<Tab>("calendar");
   const insets = useSafeAreaInsets();
+  // Wide web windows: the calendar and the events list side by side.
+  const wide = useWideLayout();
   const { createEvent, saveEvent, dialogs } = useEventCreator();
   // The event being edited; kept while the dialog fades out.
   const [editing, setEditing] = useState<{
@@ -176,18 +181,126 @@ export default function CalendarScreen() {
     setMonth(today);
   };
 
-  return (
-    <SettingsPage title="Calendar" scroll={false}>
-      <Tabs
-        tabs={[
-          { value: "calendar", label: "Calendar" },
-          { value: "events", label: "Events" },
+  /** The chosen day's events and "Add event on this day". */
+  const dayPane = (
+    <View>
+      <View
+        style={[
+          styles.dayHeader,
+          { borderTopColor: colors.divider },
+          wide && styles.dayHeaderTop,
         ]}
-        value={tab}
-        onChange={setTab}
-      />
+      >
+        <Text
+          accessibilityRole="header"
+          style={[styles.dayTitle, { color: colors.headerText }]}
+        >
+          {formatDate.eventDay(selectedDay)}
+        </Text>
+        {(selectedDay !== today || startOfDay(month) !== startOfDay(today)) && (
+          <Pressable accessibilityRole="button" hitSlop={8} onPress={goToToday}>
+            <Text style={[styles.todayButton, { color: colors.accent }]}>
+              {t.dates.today}
+            </Text>
+          </Pressable>
+        )}
+      </View>
 
-      {tab === "calendar" ? (
+      {dayEvents.length === 0 ? (
+        <EmptyState text={t.calendar.noneOnDay} />
+      ) : (
+        // Upcoming first, then the ones whose time has passed.
+        [
+          {
+            label: t.calendar.upcoming,
+            data: dayEvents.filter((e) => e.at > now),
+          },
+          {
+            label: t.calendar.past,
+            data: dayEvents.filter((e) => e.at <= now),
+          },
+        ]
+          .filter((group) => group.data.length > 0)
+          .map((group) => (
+            <View key={group.label}>
+              <Text
+                accessibilityRole="header"
+                style={[styles.groupLabel, { color: colors.subText }]}
+              >
+                {group.label.toUpperCase()}
+              </Text>
+              {group.data.map((event) => (
+                <EventRow
+                  key={`${event.itemId}-${event.at}`}
+                  event={event}
+                  list={listsById.get(event.listId)}
+                  now={now}
+                  formatDate={formatDate}
+                  onPress={() => openList(event.listId)}
+                  onLongPress={() => setEditing({ open: true, event })}
+                />
+              ))}
+            </View>
+          ))
+      )}
+
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => newEvent(selectedDay)}
+        style={({ pressed }) => [
+          styles.addRow,
+          pressed && { backgroundColor: colors.pressed },
+        ]}
+      >
+        <View style={[styles.addIcon, { backgroundColor: colors.accent }]}>
+          <Icon name="add" size={20} color={colors.badgeText} />
+        </View>
+        <Text style={[styles.addText, { color: colors.accent }]}>
+          {t.calendar.addOnDay}
+        </Text>
+      </Pressable>
+    </View>
+  );
+
+  return (
+    <SettingsPage title={t.home.calendar} scroll={false}>
+      {/* Wide windows have room for both: no tabs. */}
+      {!wide && (
+        <Tabs
+          tabs={[
+            { value: "calendar", label: t.home.calendar },
+            { value: "events", label: t.calendar.events },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
+      )}
+
+      {wide ? (
+        // The month on the left, the chosen day's events on the right.
+        <View style={styles.panesWide}>
+          <View
+            style={[styles.calendarPane, { borderRightColor: colors.divider }]}
+          >
+            <MonthGrid
+              month={month}
+              selectedDay={selectedDay}
+              today={today}
+              marks={marks}
+              firstWeekday={firstWeekday}
+              formatDate={formatDate}
+              onSelectDay={selectDay}
+              onChangeMonth={setMonth}
+            />
+          </View>
+          <ScrollView
+            style={styles.dayPane}
+            contentContainerStyle={[styles.scroll, styles.dayPaneContent]}
+          >
+            {dayPane}
+          </ScrollView>
+        </View>
+      ) : tab === "calendar" ? (
         <ScrollView contentContainerStyle={styles.scroll}>
           <MonthGrid
             month={month}
@@ -199,75 +312,7 @@ export default function CalendarScreen() {
             onSelectDay={selectDay}
             onChangeMonth={setMonth}
           />
-
-          <View style={[styles.dayHeader, { borderTopColor: colors.divider }]}>
-            <Text
-              accessibilityRole="header"
-              style={[styles.dayTitle, { color: colors.headerText }]}
-            >
-              {formatDate.eventDay(selectedDay)}
-            </Text>
-            {(selectedDay !== today ||
-              startOfDay(month) !== startOfDay(today)) && (
-              <Pressable
-                accessibilityRole="button"
-                hitSlop={8}
-                onPress={goToToday}
-              >
-                <Text style={[styles.todayButton, { color: colors.accent }]}>
-                  Today
-                </Text>
-              </Pressable>
-            )}
-          </View>
-
-          {dayEvents.length === 0 ? (
-            <EmptyState text="No events on this day." />
-          ) : (
-            // Upcoming first, then the ones whose time has passed.
-            [
-              { label: "Upcoming", data: dayEvents.filter((e) => e.at > now) },
-              { label: "Past", data: dayEvents.filter((e) => e.at <= now) },
-            ]
-              .filter((group) => group.data.length > 0)
-              .map((group) => (
-                <View key={group.label}>
-                  <Text
-                    accessibilityRole="header"
-                    style={[styles.groupLabel, { color: colors.subText }]}
-                  >
-                    {group.label.toUpperCase()}
-                  </Text>
-                  {group.data.map((event) => (
-                    <EventRow
-                      key={`${event.itemId}-${event.at}`}
-                      event={event}
-                      list={listsById.get(event.listId)}
-                      now={now}
-                      formatDate={formatDate}
-                      onPress={() => openList(event.listId)}
-                      onLongPress={() => setEditing({ open: true, event })}
-                    />
-                  ))}
-                </View>
-              ))
-          )}
-
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => newEvent(selectedDay)}
-            style={({ pressed }) => [
-              styles.addRow,
-              pressed && { backgroundColor: colors.pressed },
-            ]}
-          >
-            <View style={[styles.addIcon, { backgroundColor: colors.accent }]}>
-              <Icon name="add" size={20} color={colors.badgeText} />
-            </View>
-            <Text style={[styles.addText, { color: colors.accent }]}>
-              Add event on this day
-            </Text>
-          </Pressable>
+          {dayPane}
         </ScrollView>
       ) : (
         <SectionList
@@ -304,7 +349,9 @@ export default function CalendarScreen() {
                         },
                       ]}
                     >
-                      {value === "upcoming" ? "Upcoming" : "Past"}
+                      {value === "upcoming"
+                        ? t.calendar.upcoming
+                        : t.calendar.past}
                     </Text>
                   </Pressable>
                 );
@@ -339,8 +386,8 @@ export default function CalendarScreen() {
             <EmptyState
               text={
                 filter === "upcoming"
-                  ? "No upcoming events. Tap + to add one, or long press an event to edit it."
-                  : "No past events."
+                  ? t.calendar.noUpcoming
+                  : t.calendar.noPast
               }
             />
           }
@@ -349,8 +396,10 @@ export default function CalendarScreen() {
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="New event"
-        onPress={() => newEvent(tab === "calendar" ? selectedDay : undefined)}
+        accessibilityLabel={t.calendar.newEvent}
+        onPress={() =>
+          newEvent(wide || tab === "calendar" ? selectedDay : undefined)
+        }
         style={({ pressed }) => [
           styles.fab,
           {
@@ -403,6 +452,17 @@ function EmptyState({ text }: { text: string }) {
 
 const styles = StyleSheet.create({
   scroll: { paddingBottom: 96 },
+  panesWide: { flex: 1, flexDirection: "row" },
+  calendarPane: {
+    width: 380,
+    flexShrink: 0,
+    borderRightWidth: StyleSheet.hairlineWidth,
+  },
+  dayPane: { flex: 1 },
+  // Nothing above it on the right: no divider.
+  dayHeaderTop: { marginTop: 0, borderTopWidth: 0 },
+  // The day as a readable column in the middle.
+  dayPaneContent: { alignSelf: "center", width: "100%", maxWidth: 720 },
   addRow: {
     flexDirection: "row",
     alignItems: "center",

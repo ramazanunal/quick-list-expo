@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { useAuth } from "@/lib/auth-provider";
 import { db } from "@/lib/firebase";
+import { getStrings } from "@/lib/i18n";
 import { auth } from "@/lib/firebase-auth";
 
 /** Side of the square photo we keep, in pixels. */
@@ -61,9 +62,7 @@ export async function pickProfilePhoto(source: PhotoSource): Promise<boolean> {
   if (source === "camera") {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
-      throw new Error(
-        "Quick List needs access to your camera. You can allow it in your phone's settings.",
-      );
+      throw new Error(getStrings().permissions.camera);
     }
     result = await ImagePicker.launchCameraAsync({
       ...options,

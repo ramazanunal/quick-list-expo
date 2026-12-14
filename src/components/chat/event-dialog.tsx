@@ -9,12 +9,13 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
 } from "react-native";
 
+import { ThemedSwitch } from "@/components/ui/themed-switch";
+import { WebDateInput } from "@/components/ui/web-date-input";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { useWhatsAppColors } from "@/constants/whatsapp";
 import type { TodoList } from "@/data/todo-lists";
@@ -32,6 +33,7 @@ import {
   offsetLabel,
   REMINDER_OFFSETS,
 } from "@/lib/reminder-offsets";
+import { lowerFirst, useStrings } from "@/lib/i18n";
 
 export type NewEvent = {
   title: string;
@@ -103,6 +105,7 @@ function EventForm({
   onClose,
 }: EventDialogProps) {
   const colors = useWhatsAppColors();
+  const t = useStrings();
   const formatDate = useDateFormatter();
   const [title, setTitle] = useState(editing?.title ?? "");
   const [when, setWhen] = useState(() =>
@@ -238,7 +241,7 @@ function EventForm({
       key={key}
       accessibilityRole="radio"
       accessibilityLabel={
-        typeof key === "number" ? offsetSentence(key) : "Custom time"
+        typeof key === "number" ? offsetSentence(key) : t.event.customTime
       }
       accessibilityState={{ checked: selected }}
       onPress={onPress}
@@ -305,7 +308,14 @@ function EventForm({
   const pickerRow = (mode: "date" | "time", icon: IconName, label: string) => (
     <View style={styles.row}>
       <Icon name={icon} size={22} color={colors.icon} />
-      {Platform.OS === "ios" ? (
+      {Platform.OS === "web" ? (
+        <WebDateInput
+          mode={mode}
+          value={when}
+          onChange={(date) => merge(date, mode)}
+          label={mode === "date" ? t.event.date : t.event.time}
+        />
+      ) : Platform.OS === "ios" ? (
         <DateTimePicker
           value={when}
           mode={mode}
@@ -317,8 +327,7 @@ function EventForm({
       ) : (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${mode === "date" ? "Date" : "Time"}: ${label}`}
-          disabled={Platform.OS === "web"}
+          accessibilityLabel={`${mode === "date" ? t.event.date : t.event.time}: ${label}`}
           onPress={() => openAndroidPicker(mode)}
           style={styles.rowButton}
         >
@@ -333,20 +342,20 @@ function EventForm({
   return (
     <KeyboardAvoidingView style={styles.flex} behavior="padding">
       <Pressable
-        accessibilityLabel="Close"
+        accessibilityLabel={t.common.close}
         style={styles.backdrop}
         onPress={onClose}
       >
         <Pressable style={[styles.card, { backgroundColor: colors.header }]}>
           <Text style={[styles.title, { color: colors.headerText }]}>
-            {editing ? "Edit event" : "Create event"}
+            {editing ? t.list.editEvent : t.list.createEvent}
           </Text>
 
           <View style={[styles.field, { borderBottomColor: colors.accent }]}>
             <TextInput
               autoFocus
-              accessibilityLabel="Event name"
-              placeholder="Event name"
+              accessibilityLabel={t.event.name}
+              placeholder={t.event.name}
               placeholderTextColor={colors.subText}
               value={title}
               onChangeText={setTitle}
@@ -362,7 +371,7 @@ function EventForm({
                 <Icon name="lists" size={22} color={colors.icon} />
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`List: ${list?.name ?? "none"}`}
+                  accessibilityLabel={t.event.listLabel(list?.name ?? null)}
                   accessibilityState={{ expanded: pickingList }}
                   onPress={() => setPickingList((open) => !open)}
                   style={[styles.rowButton, styles.listButton]}
@@ -375,7 +384,7 @@ function EventForm({
                       { color: list ? colors.headerText : colors.subText },
                     ]}
                   >
-                    {list ? `${list.icon} ${list.name}` : "Choose a list"}
+                    {list ? `${list.icon} ${list.name}` : t.event.chooseList}
                   </Text>
                   <Icon
                     name="chevronRight"
@@ -393,7 +402,7 @@ function EventForm({
                 >
                   {lists.length === 0 ? (
                     <Text style={[styles.noLists, { color: colors.subText }]}>
-                      No lists yet. Create one on the home screen first.
+                      {t.event.noLists}
                     </Text>
                   ) : (
                     lists.map((option) => {
@@ -444,16 +453,16 @@ function EventForm({
           {sectionHeader(
             "repeat",
             "repeat",
-            "Repeat",
-            repeat ? repeatLabel(repeat) : "Never",
+            t.event.repeat,
+            repeat ? repeatLabel(repeat) : t.event.never,
           )}
           {open === "repeat" && (
             <View
               accessibilityRole="radiogroup"
-              accessibilityLabel="Repeat"
+              accessibilityLabel={t.event.repeat}
               style={styles.offsets}
             >
-              {choiceChip("never", "Never", !repeat, () => {
+              {choiceChip("never", t.event.never, !repeat, () => {
                 setCustomRepeat(false);
                 setRepeat(undefined);
                 setOpen(null);
@@ -470,18 +479,18 @@ function EventForm({
                   },
                 ),
               )}
-              {choiceChip("custom", "Custom…", customRepeat, () => {
+              {choiceChip("custom", t.event.custom, customRepeat, () => {
                 setCustomRepeat(true);
                 setRepeat((current) => current ?? { every: 3, unit: "day" });
               })}
               {customRepeat && repeat && (
                 <View style={styles.customRepeat}>
                   <Text style={[styles.rowText, { color: colors.headerText }]}>
-                    Every
+                    {t.event.every}
                   </Text>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Fewer"
+                    accessibilityLabel={t.event.fewer}
                     disabled={repeat.every <= 1}
                     hitSlop={6}
                     onPress={() =>
@@ -510,7 +519,7 @@ function EventForm({
                   </Text>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="More"
+                    accessibilityLabel={t.event.more}
                     disabled={repeat.every >= 99}
                     hitSlop={6}
                     onPress={() =>
@@ -535,7 +544,7 @@ function EventForm({
                     {REPEAT_UNITS.map((unit) =>
                       choiceChip(
                         unit,
-                        repeat.every === 1 ? unit : `${unit}s`,
+                        t.event.unit(unit, repeat.every),
                         repeat.unit === unit,
                         () => setRepeat({ ...repeat, unit }),
                       ),
@@ -547,32 +556,32 @@ function EventForm({
           )}
           {inPast && (
             <Text style={[styles.warning, { color: colors.danger }]}>
-              This time has already passed, so there will be no reminder.
+              {t.event.passed}
             </Text>
           )}
           {reminderPassed && (
             <Text style={[styles.warning, { color: colors.danger }]}>
-              That reminder time has already passed. Pick a shorter one.
+              {t.event.reminderPassed}
             </Text>
           )}
 
           {sectionHeader(
             "remind",
             "bell",
-            "Remind me",
+            t.event.remindMe,
             !remind
-              ? "Off"
+              ? t.event.off
               : remindBefore === 0
-                ? "At time"
-                : `${offsetLabel(remindBefore)} before`,
+                ? offsetLabel(0)
+                : t.offsets.before(offsetLabel(remindBefore)),
           )}
           {open === "remind" && (
             <View
               accessibilityRole="radiogroup"
-              accessibilityLabel="When to remind"
+              accessibilityLabel={t.event.whenToRemind}
               style={styles.offsets}
             >
-              {choiceChip("off", "Off", !remind, () => {
+              {choiceChip("off", t.event.off, !remind, () => {
                 setRemind(false);
                 setOpen(null);
               })}
@@ -589,7 +598,23 @@ function EventForm({
                   },
                 ),
               )}
-              {offsetChip("custom", "Custom…", remind && custom, openCustom)}
+              {offsetChip(
+                "custom",
+                t.event.custom,
+                remind && custom,
+                openCustom,
+              )}
+              {remind && custom && Platform.OS === "web" && (
+                <View style={styles.webReminderPicker}>
+                  <WebDateInput
+                    mode="datetime"
+                    value={reminderAt}
+                    max={when}
+                    onChange={setReminderAt}
+                    label={t.event.customTime}
+                  />
+                </View>
+              )}
               {remind && custom && Platform.OS === "ios" && (
                 <DateTimePicker
                   value={reminderAt}
@@ -604,17 +629,19 @@ function EventForm({
               {remind && (custom || remindBefore > 0) && (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityHint="Changes the reminder time"
-                  disabled={!custom || Platform.OS === "ios"}
+                  accessibilityHint={t.event.changeReminder}
+                  disabled={!custom || Platform.OS !== "android"}
                   onPress={openCustom}
                   style={styles.offsetHintRow}
                 >
                   <Text style={[styles.offsetHint, { color: colors.subText }]}>
-                    Reminds you {formatDate.shortDate(reminderAt.getTime())} at{" "}
-                    {formatDate.time(reminderAt.getTime())}
-                    {remindBefore > 0
-                      ? ` (${offsetSentence(remindBefore).toLowerCase()})`
-                      : " (at the event)"}
+                    {t.event.remindsYou(
+                      formatDate.shortDate(reminderAt.getTime()),
+                      formatDate.time(reminderAt.getTime()),
+                      remindBefore > 0
+                        ? lowerFirst(offsetSentence(remindBefore))
+                        : t.event.atEvent,
+                    )}
                   </Text>
                 </Pressable>
               )}
@@ -630,13 +657,12 @@ function EventForm({
                   { color: colors.headerText },
                 ]}
               >
-                Add to phone calendar
+                {t.event.addToCalendar}
               </Text>
-              <Switch
+              <ThemedSwitch
                 value={addToCalendar}
                 onValueChange={setAddToCalendar}
-                trackColor={{ true: colors.accent }}
-                accessibilityLabel="Add to phone calendar"
+                accessibilityLabel={t.event.addToCalendar}
               />
             </View>
           )}
@@ -644,7 +670,7 @@ function EventForm({
           <View style={styles.actions}>
             <Pressable accessibilityRole="button" hitSlop={8} onPress={onClose}>
               <Text style={[styles.action, { color: colors.accent }]}>
-                Cancel
+                {t.common.cancel}
               </Text>
             </Pressable>
             <Pressable
@@ -661,7 +687,7 @@ function EventForm({
                   !canCreate && styles.disabled,
                 ]}
               >
-                {editing ? "Save" : "Create"}
+                {editing ? t.common.save : t.home.create}
               </Text>
             </Pressable>
           </View>
@@ -672,6 +698,7 @@ function EventForm({
 }
 
 const styles = StyleSheet.create({
+  webReminderPicker: { width: "100%", flexDirection: "row" },
   flex: { flex: 1 },
   backdrop: {
     flex: 1,

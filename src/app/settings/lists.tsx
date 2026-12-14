@@ -9,6 +9,7 @@ import {
 } from "@/components/settings/settings-ui";
 import { createDateFormatter } from "@/lib/date-format";
 import { useDeviceDateSettings } from "@/lib/device-locale";
+import { useLanguage, useStrings } from "@/lib/i18n";
 import {
   useSettings,
   type DateFormatSetting,
@@ -29,6 +30,8 @@ type Dialog = "date" | "time" | null;
 export default function ListsSettingsScreen() {
   const { settings, updateSettings } = useSettings();
   const { region, uses24h } = useDeviceDateSettings();
+  const language = useLanguage();
+  const t = useStrings();
   const [dialog, setDialog] = useState<Dialog>(null);
   // Read the clock once when the screen opens, not on every render.
   const [now] = useState(() => Date.now());
@@ -44,15 +47,19 @@ export default function ListsSettingsScreen() {
         deviceUses24h: uses24h,
         dateFormat,
         timeFormat,
+        language,
       });
 
     const dateOptions: Option<DateFormatSetting>[] = DATE_FORMATS.map(
       (value) => ({
         value,
-        label: value === "auto" ? "Automatic" : value.toUpperCase(),
+        label:
+          value === "auto" ? t.listsSettings.automatic : value.toUpperCase(),
         description:
           value === "auto"
-            ? `Your region's format · ${formatter(value, "auto").shortDate(now)}`
+            ? t.listsSettings.regionFormat(
+                formatter(value, "auto").shortDate(now),
+              )
             : formatter(value, "auto").shortDate(now),
       }),
     );
@@ -61,45 +68,42 @@ export default function ListsSettingsScreen() {
         value,
         label:
           value === "auto"
-            ? "Automatic"
+            ? t.listsSettings.automatic
             : value === "12h"
-              ? "12-hour"
-              : "24-hour",
+              ? t.listsSettings.hour12
+              : t.listsSettings.hour24,
         description:
           value === "auto"
-            ? `Your phone's setting · ${formatter("auto", value).time(now)}`
+            ? t.listsSettings.phoneSetting(formatter("auto", value).time(now))
             : formatter("auto", value).time(now),
       }),
     );
     return { dateOptions, timeOptions };
-  }, [now, region, uses24h]);
+  }, [now, region, uses24h, language, t]);
 
   const currentDate = dateOptions.find((o) => o.value === settings.dateFormat);
   const currentTime = timeOptions.find((o) => o.value === settings.timeFormat);
 
   return (
-    <SettingsPage title="Lists">
-      <SectionTitle>Date and time</SectionTitle>
+    <SettingsPage title={t.settings.lists}>
+      <SectionTitle>{t.listsSettings.dateAndTime}</SectionTitle>
       <SettingRow
         icon="calendar"
-        title="Date format"
+        title={t.listsSettings.dateFormat}
         subtitle={currentDate?.description}
         onPress={() => setDialog("date")}
       />
       <SettingRow
         icon="clock"
-        title="Time format"
+        title={t.listsSettings.timeFormat}
         subtitle={currentTime?.description}
         onPress={() => setDialog("time")}
       />
-      <Footnote>
-        Used for the dates and times on your lists and items. Your choices are
-        saved to your account and apply on all your devices.
-      </Footnote>
+      <Footnote>{t.listsSettings.footnote}</Footnote>
 
       <OptionDialog
         visible={dialog === "date"}
-        title="Date format"
+        title={t.listsSettings.dateFormat}
         options={dateOptions}
         value={settings.dateFormat}
         onSelect={(dateFormat) => updateSettings({ dateFormat })}
@@ -107,7 +111,7 @@ export default function ListsSettingsScreen() {
       />
       <OptionDialog
         visible={dialog === "time"}
-        title="Time format"
+        title={t.listsSettings.timeFormat}
         options={timeOptions}
         value={settings.timeFormat}
         onSelect={(timeFormat) => updateSettings({ timeFormat })}

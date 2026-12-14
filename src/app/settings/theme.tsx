@@ -5,26 +5,31 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   useColorScheme,
   View,
 } from "react-native";
 
+import { ColorPickerDialog } from "@/components/settings/color-picker-dialog";
+import { StyleEditor } from "@/components/settings/style-editor";
 import {
   Divider,
   SectionTitle,
   SettingRow,
   SettingsPage,
 } from "@/components/settings/settings-ui";
+import { ThemedSwitch } from "@/components/ui/themed-switch";
 import { Icon } from "@/components/ui/icon";
 import {
   useFontScale,
+  useStyleColors,
   useWhatsAppColors,
   WhatsAppColors,
 } from "@/constants/whatsapp";
 import {
   APP_STYLES,
+  buildCustomStyle,
+  type CustomStyle,
   FONT_SCALES,
   type FontSizeSetting,
 } from "@/constants/app-styles";
@@ -32,38 +37,85 @@ import {
   BUBBLE_SWATCHES,
   pickWallpaperImage,
   removeWallpaperImage,
+  setStyleImage,
   TEXT_SWATCHES,
   useChatColors,
   WALLPAPER_SWATCHES,
+  useStyleImages,
+  useWallpaperImage,
 } from "@/lib/chat-theme";
+import { useStrings } from "@/lib/i18n";
 import { useSettings, type ThemeSetting } from "@/lib/settings-provider";
 
-const MODES: { value: ThemeSetting; label: string }[] = [
-  { value: "system", label: "System default" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-];
-
-const FONT_SIZES: { value: FontSizeSetting; label: string }[] = [
-  { value: "small", label: "Small" },
-  { value: "medium", label: "Medium" },
-  { value: "large", label: "Large" },
-];
+const MODES: ThemeSetting[] = ["system", "light", "dark"];
+const FONT_SIZES: FontSizeSetting[] = ["small", "medium", "large"];
 
 export default function ThemeSettingsScreen() {
   const colors = useWhatsAppColors();
+  const t = useStrings();
   const fontScale = useFontScale();
   const chat = useChatColors();
   const mode = useColorScheme() === "dark" ? "dark" : "light";
   const { settings, updateSettings } = useSettings();
   const [picking, setPicking] = useState(false);
+  const [editor, setEditor] = useState<{
+    open: boolean;
+    style: CustomStyle | null;
+  }>({ open: false, style: null });
+  const styleColors = useStyleColors();
+  const ownImage = useWallpaperImage();
+  const styleImages = useStyleImages();
+
+  /** Uses a style. It replaces your own colors, and your own photo too
+   * if the style has a photo of its own. */
+  const selectStyle = (id: string, hasImage: boolean) => {
+    updateSettings({
+      chatStyle: id,
+      wallpaperColor: null,
+      bubbleColor: null,
+      bubbleTextColor: null,
+    });
+    if (hasImage && ownImage) removeWallpaperImage().catch(() => {});
+  };
+
+  const saveStyle = (style: CustomStyle, hasImage: boolean) => {
+    const exists = settings.customStyles.some((own) => own.id === style.id);
+    updateSettings({
+      customStyles: exists
+        ? settings.customStyles.map((own) =>
+            own.id === style.id ? style : own,
+          )
+        : [style, ...settings.customStyles],
+    });
+    // Use it right away, without your own colors on top.
+    selectStyle(style.id, hasImage);
+  };
+
+  const deleteStyle = (style: CustomStyle) => {
+    Alert.alert(t.theme.deleteStyleTitle(style.name), undefined, [
+      { text: t.common.cancel, style: "cancel" },
+      {
+        text: t.common.delete,
+        style: "destructive",
+        onPress: () => {
+          setStyleImage(style.id, null);
+          updateSettings({
+            customStyles: settings.customStyles.filter(
+              (own) => own.id !== style.id,
+            ),
+            ...(settings.chatStyle === style.id && { chatStyle: "classic" }),
+          });
+        },
+      },
+    ]);
+  };
 
   const hasCustom =
     settings.fontSize !== "medium" ||
     settings.wallpaperColor !== null ||
     settings.bubbleColor !== null ||
     settings.bubbleTextColor !== null ||
-    chat.wallpaperImage !== null;
+    ownImage !== null;
 
   const choosePhoto = () => {
     setPicking(true);
@@ -71,8 +123,8 @@ export default function ThemeSettingsScreen() {
       .catch((error) => {
         console.warn("Couldn't set wallpaper", error);
         Alert.alert(
-          "Couldn't use that photo",
-          error instanceof Error ? error.message : "Please try again.",
+          t.theme.photoFailed,
+          error instanceof Error ? error.message : t.common.tryAgain,
         );
       })
       .finally(() => setPicking(false));
@@ -90,10 +142,10 @@ export default function ThemeSettingsScreen() {
   };
 
   return (
-    <SettingsPage title="Theme">
+    <SettingsPage title={t.theme.title}>
       {/* Live preview of the inside of a list. */}
       <View
-        accessibilityLabel="Preview"
+        accessibilityLabel={t.theme.preview}
         style={[styles.preview, { backgroundColor: chat.wallpaper }]}
       >
         {chat.wallpaperImage && (
@@ -104,7 +156,7 @@ export default function ThemeSettingsScreen() {
             accessibilityIgnoresInvertColors
           />
         )}
-        {["Buy milk", "Call mom at 6 🎉"].map((text, i) => (
+        {t.theme.previewItems.map((text, i) => (
           <View
             key={text}
             style={[
@@ -133,15 +185,15 @@ export default function ThemeSettingsScreen() {
         ))}
       </View>
 
-      <SectionTitle>Mode</SectionTitle>
-      {MODES.map((option) => {
-        const selected = settings.theme === option.value;
+      <SectionTitle>{t.theme.mode}</SectionTitle>
+      {MODES.map((value) => {
+        const selected = settings.theme === value;
         return (
           <Pressable
-            key={option.value}
+            key={value}
             accessibilityRole="radio"
             accessibilityState={{ checked: selected }}
-            onPress={() => updateSettings({ theme: option.value })}
+            onPress={() => updateSettings({ theme: value })}
             style={({ pressed }) => [
               styles.radioRow,
               pressed && { backgroundColor: colors.pressed },
@@ -160,37 +212,60 @@ export default function ThemeSettingsScreen() {
               )}
             </View>
             <Text style={[styles.radioText, { color: colors.headerText }]}>
-              {option.label}
+              {t.themeMode[value]}
             </Text>
           </Pressable>
         );
       })}
 
       <Divider />
-      <SectionTitle>Style</SectionTitle>
+      <SectionTitle>{t.theme.style}</SectionTitle>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.styles}
       >
-        {APP_STYLES.map((style) => {
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t.theme.createStyle}
+          onPress={() => setEditor({ open: true, style: null })}
+          style={styles.styleItem}
+        >
+          <View
+            style={[
+              styles.styleCard,
+              styles.createCard,
+              { borderColor: colors.accent },
+            ]}
+          >
+            <Icon name="add" size={28} color={colors.accent} />
+          </View>
+          <Text style={[styles.styleName, { color: colors.accent }]}>
+            {t.theme.create}
+          </Text>
+        </Pressable>
+        {[
+          ...settings.customStyles.map((own) => ({
+            style: buildCustomStyle(own),
+            own,
+          })),
+          ...APP_STYLES.map((style) => ({ style, own: null })),
+        ].map(({ style, own }) => {
           const selected = settings.chatStyle === style.id;
           const look = { ...WhatsAppColors[mode], ...style[mode] };
+          const name = own ? own.name : (t.styles[style.id] ?? style.name);
           return (
             <Pressable
               key={style.id}
               accessibilityRole="radio"
-              accessibilityLabel={style.name}
+              accessibilityLabel={name}
+              accessibilityHint={own ? t.theme.editStyleHint : undefined}
               accessibilityState={{ checked: selected }}
-              onPress={() =>
-                // A style replaces your own colors (not your photo).
-                updateSettings({
-                  chatStyle: style.id,
-                  wallpaperColor: null,
-                  bubbleColor: null,
-                  bubbleTextColor: null,
-                })
+              onPress={() => selectStyle(style.id, !!styleImages[style.id])}
+              onLongPress={
+                own ? () => setEditor({ open: true, style: own }) : undefined
               }
+              delayLongPress={300}
               style={styles.styleItem}
             >
               <View
@@ -203,6 +278,14 @@ export default function ThemeSettingsScreen() {
                   },
                 ]}
               >
+                {styleImages[style.id] && (
+                  <Image
+                    source={styleImages[style.id]}
+                    style={StyleSheet.absoluteFill}
+                    contentFit="cover"
+                    accessibilityIgnoresInvertColors
+                  />
+                )}
                 <View
                   style={[styles.miniHeader, { backgroundColor: look.header }]}
                 >
@@ -220,14 +303,29 @@ export default function ThemeSettingsScreen() {
                     ]}
                   />
                 </View>
+                {own && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t.theme.editStyle}
+                    hitSlop={6}
+                    onPress={() => setEditor({ open: true, style: own })}
+                    style={[
+                      styles.editBadge,
+                      { backgroundColor: colors.header },
+                    ]}
+                  >
+                    <Icon name="edit" size={14} color={colors.icon} />
+                  </Pressable>
+                )}
               </View>
               <Text
+                numberOfLines={1}
                 style={[
                   styles.styleName,
                   { color: selected ? colors.accent : colors.headerText },
                 ]}
               >
-                {style.name}
+                {name}
               </Text>
             </Pressable>
           );
@@ -236,34 +334,31 @@ export default function ThemeSettingsScreen() {
 
       <SettingRow
         icon="theme"
-        title="Apply to the whole app"
+        title={t.theme.wholeApp}
         subtitle={
-          settings.styleAppWide
-            ? "Colors, icons, headers and settings use this style"
-            : "Only the inside of lists uses this style"
+          settings.styleAppWide ? t.theme.wholeAppOn : t.theme.wholeAppOff
         }
         trailing={
-          <Switch
+          <ThemedSwitch
             value={settings.styleAppWide}
             onValueChange={(styleAppWide) => updateSettings({ styleAppWide })}
-            trackColor={{ true: colors.accent }}
-            accessibilityLabel="Apply style to the whole app"
+            accessibilityLabel={t.theme.wholeAppLabel}
           />
         }
       />
 
       <Divider />
-      <SectionTitle>Font size</SectionTitle>
+      <SectionTitle>{t.theme.fontSize}</SectionTitle>
       <View accessibilityRole="radiogroup" style={styles.fontSizes}>
-        {FONT_SIZES.map((option) => {
-          const selected = settings.fontSize === option.value;
+        {FONT_SIZES.map((value) => {
+          const selected = settings.fontSize === value;
           return (
             <Pressable
-              key={option.value}
+              key={value}
               accessibilityRole="radio"
-              accessibilityLabel={option.label}
+              accessibilityLabel={t.theme.fontSizes[value]}
               accessibilityState={{ checked: selected }}
-              onPress={() => updateSettings({ fontSize: option.value })}
+              onPress={() => updateSettings({ fontSize: value })}
               style={[
                 styles.fontSize,
                 {
@@ -274,7 +369,7 @@ export default function ThemeSettingsScreen() {
             >
               <Text
                 style={{
-                  fontSize: 18 * FONT_SCALES[option.value],
+                  fontSize: 18 * FONT_SCALES[value],
                   fontWeight: "600",
                   color: selected ? colors.chipTextSelected : colors.chipText,
                 }}
@@ -289,7 +384,7 @@ export default function ThemeSettingsScreen() {
                   },
                 ]}
               >
-                {option.label}
+                {t.theme.fontSizes[value]}
               </Text>
             </Pressable>
           );
@@ -297,43 +392,44 @@ export default function ThemeSettingsScreen() {
       </View>
 
       <Divider />
-      <SectionTitle>Wallpaper</SectionTitle>
+      <SectionTitle>{t.theme.wallpaper}</SectionTitle>
       <SettingRow
         icon="gallery"
-        title={chat.wallpaperImage ? "Change photo" : "Choose a photo"}
-        subtitle={
-          picking ? "Opening your photos…" : "Use your own picture as wallpaper"
-        }
+        title={ownImage ? t.theme.changePhoto : t.theme.choosePhoto}
+        subtitle={picking ? t.theme.openingPhotos : t.theme.photoHint}
         onPress={picking ? undefined : choosePhoto}
       />
-      {chat.wallpaperImage && (
+      {ownImage && (
         <SettingRow
           icon="delete"
-          title="Remove photo"
+          title={t.theme.removePhoto}
           danger
           onPress={() => removeWallpaperImage().catch(() => {})}
         />
       )}
       <Swatches
-        label="Wallpaper color"
+        label={t.theme.wallpaperColor}
         colors={WALLPAPER_SWATCHES}
+        current={chat.wallpaper}
         value={settings.wallpaperColor}
         onChange={(wallpaperColor) => updateSettings({ wallpaperColor })}
       />
 
       <Divider />
-      <SectionTitle>Message bubble</SectionTitle>
+      <SectionTitle>{t.theme.bubble}</SectionTitle>
       <Swatches
-        label="Bubble color"
+        label={t.theme.bubbleColor}
         colors={BUBBLE_SWATCHES}
+        current={chat.bubble}
         value={settings.bubbleColor}
         onChange={(bubbleColor) => updateSettings({ bubbleColor })}
       />
 
-      <SectionTitle>Text color</SectionTitle>
+      <SectionTitle>{t.theme.textColor}</SectionTitle>
       <Swatches
-        label="Text color"
+        label={t.theme.textColor}
         colors={TEXT_SWATCHES}
+        current={chat.bubbleText}
         value={settings.bubbleTextColor}
         onChange={(bubbleTextColor) => updateSettings({ bubbleTextColor })}
       />
@@ -343,29 +439,54 @@ export default function ThemeSettingsScreen() {
           <Divider />
           <SettingRow
             icon="retry"
-            title="Reset to default"
-            subtitle="Classic style, medium text, no photo, no custom colors"
+            title={t.theme.reset}
+            subtitle={t.theme.resetHint}
             onPress={resetAll}
           />
         </>
       )}
+      <StyleEditor
+        visible={editor.open}
+        editing={editor.style}
+        startFrom={{
+          accent: styleColors.accent,
+          wallpaper: chat.wallpaper,
+          bubble: chat.bubble,
+          bubbleText: chat.bubbleText,
+        }}
+        onSave={saveStyle}
+        onDelete={deleteStyle}
+        onClose={() => setEditor((current) => ({ ...current, open: false }))}
+      />
     </SettingsPage>
   );
 }
 
-/** A row of color circles; the first one ("style") clears your choice. */
+/**
+ * A row of color circles; the first one ("style") clears your choice and
+ * the last opens a picker for any color.
+ */
 function Swatches({
   label,
   colors: swatches,
+  current,
   value,
   onChange,
 }: {
   label: string;
   colors: string[];
+  /** The color in use now, where the picker starts. */
+  current: string;
   value: string | null;
   onChange: (color: string | null) => void;
 }) {
   const colors = useWhatsAppColors();
+  const t = useStrings();
+  const [picking, setPicking] = useState(false);
+  // A color picked with the picker rather than one of the circles.
+  const custom =
+    value !== null &&
+    !swatches.some((color) => color.toLowerCase() === value.toLowerCase());
   return (
     <View
       accessibilityRole="radiogroup"
@@ -374,7 +495,7 @@ function Swatches({
     >
       <Pressable
         accessibilityRole="radio"
-        accessibilityLabel="Use the style's color"
+        accessibilityLabel={t.theme.styleColor}
         accessibilityState={{ checked: value === null }}
         onPress={() => onChange(null)}
         style={[
@@ -386,7 +507,9 @@ function Swatches({
           },
         ]}
       >
-        <Text style={[styles.autoText, { color: colors.subText }]}>Auto</Text>
+        <Text style={[styles.autoText, { color: colors.subText }]}>
+          {t.theme.auto}
+        </Text>
       </Pressable>
       {swatches.map((color) => {
         const selected = value?.toLowerCase() === color.toLowerCase();
@@ -416,6 +539,36 @@ function Swatches({
           </Pressable>
         );
       })}
+      <Pressable
+        accessibilityRole="radio"
+        accessibilityLabel={t.theme.customColor}
+        accessibilityHint={t.theme.customColorHint}
+        accessibilityState={{ checked: custom }}
+        onPress={() => setPicking(true)}
+        style={[
+          styles.swatch,
+          {
+            backgroundColor: custom ? value : colors.chip,
+            borderColor: custom ? colors.accent : colors.divider,
+            borderWidth: custom ? 2.5 : 1,
+          },
+        ]}
+      >
+        <Icon
+          name="palette"
+          size={20}
+          color={
+            custom ? (isLight(value) ? "#111B21" : "#FFFFFF") : colors.icon
+          }
+        />
+      </Pressable>
+      <ColorPickerDialog
+        visible={picking}
+        title={label}
+        initialColor={value ?? current}
+        onSave={onChange}
+        onClose={() => setPicking(false)}
+      />
     </View>
   );
 }
@@ -494,7 +647,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   miniLine: { height: 3, borderRadius: 2, opacity: 0.7 },
-  styleName: { fontSize: 13, fontWeight: "500" },
+  styleName: { fontSize: 13, fontWeight: "500", maxWidth: 76 },
   swatches: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -510,6 +663,22 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   autoSwatch: {},
+  createCard: {
+    borderWidth: 2,
+    borderStyle: "dashed",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  editBadge: {
+    position: "absolute",
+    right: 4,
+    bottom: 4,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   fontSizes: {
     flexDirection: "row",
     gap: 10,

@@ -1,3 +1,5 @@
+import { router } from "expo-router";
+
 import {
   Divider,
   SectionTitle,
@@ -5,39 +7,14 @@ import {
   SettingsPage,
 } from "@/components/settings/settings-ui";
 import { appVersion } from "@/lib/app-info";
-
-const TIPS = [
-  {
-    title: "Create a list",
-    text: "Tap the + button on the home screen. Pick an emoji, a color and a group.",
-  },
-  {
-    title: "Add items",
-    text: "Open a list and type in the box at the bottom, like sending a message.",
-  },
-  {
-    title: "Tick items off",
-    text: "Tap an item to mark it done. Tap it again to undo.",
-  },
-  {
-    title: "Select and delete",
-    text: "Long-press a list or an item to select it, then tap more to select several. Tap the trash icon to delete.",
-  },
-  {
-    title: "Groups",
-    text: "Use the tabs above your lists to filter by group. Long-press a group to rename or delete it.",
-  },
-  {
-    title: "Links",
-    text: "Paste a link into an item and Quick List shows a preview of the page.",
-  },
-];
+import { useStrings } from "@/lib/i18n";
 
 export default function HelpScreen() {
+  const t = useStrings();
   return (
-    <SettingsPage title="Help">
-      <SectionTitle>How to use Quick List</SectionTitle>
-      {TIPS.map((tip) => (
+    <SettingsPage title={t.help.title}>
+      <SectionTitle>{t.help.howTo}</SectionTitle>
+      {t.help.tips.map((tip) => (
         <SettingRow
           key={tip.title}
           icon="tip"
@@ -48,12 +25,38 @@ export default function HelpScreen() {
 
       <Divider />
 
-      <SectionTitle>App info</SectionTitle>
-      <SettingRow icon="info" title="Version" subtitle={appVersion} />
+      <SectionTitle>{t.help.feedback}</SectionTitle>
+      <SettingRow
+        icon="feedback"
+        title={t.help.sendFeedback}
+        subtitle={t.help.sendFeedbackHint}
+        onPress={() =>
+          router.push({
+            pathname: "/settings/feedback",
+            params: { kind: "idea" },
+          })
+        }
+      />
+      <SettingRow
+        icon="bug"
+        title={t.help.reportProblem}
+        subtitle={t.help.reportProblemHint}
+        onPress={() =>
+          router.push({
+            pathname: "/settings/feedback",
+            params: { kind: "problem" },
+          })
+        }
+      />
+
+      <Divider />
+
+      <SectionTitle>{t.help.appInfo}</SectionTitle>
+      <SettingRow icon="info" title={t.help.version} subtitle={appVersion} />
       <SettingRow
         icon="lock"
-        title="Your data"
-        subtitle="Your lists are stored in your account and sync to every device you sign in on. Only you can see them."
+        title={t.help.yourData}
+        subtitle={t.help.yourDataText}
       />
     </SettingsPage>
   );

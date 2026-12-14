@@ -1,4 +1,5 @@
 import { router } from "expo-router";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import {
@@ -7,34 +8,53 @@ import {
   SettingRow,
   SettingsPage,
 } from "@/components/settings/settings-ui";
-import type { Option } from "@/components/settings/option-dialog";
+import { OptionDialog, type Option } from "@/components/settings/option-dialog";
 import { Icon } from "@/components/ui/icon";
 import { useWhatsAppColors } from "@/constants/whatsapp";
 import { useAuth } from "@/lib/auth-provider";
 import { appVersion } from "@/lib/app-info";
 import { findAppStyle } from "@/constants/app-styles";
 import { useProfilePhoto } from "@/lib/profile-photo";
-import { useSettings, type ThemeSetting } from "@/lib/settings-provider";
+import {
+  deviceLanguage,
+  LANGUAGES,
+  useStrings,
+  type LanguageSetting,
+} from "@/lib/i18n";
+import { useSettings } from "@/lib/settings-provider";
 
-const THEME_OPTIONS: Option<ThemeSetting>[] = [
-  { value: "system", label: "System default" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-];
+const languageName = (value: string) =>
+  LANGUAGES.find((language) => language.value === value)?.name ?? value;
 
 export default function SettingsScreen() {
   const colors = useWhatsAppColors();
   const { profile } = useAuth();
   const { photo } = useProfilePhoto();
-  const { settings } = useSettings();
-  const currentTheme = THEME_OPTIONS.find((o) => o.value === settings.theme);
-  const currentStyle = findAppStyle(settings.chatStyle);
+  const { settings, updateSettings } = useSettings();
+  const t = useStrings();
+  const [languageOpen, setLanguageOpen] = useState(false);
+  const languageOptions: Option<LanguageSetting>[] = [
+    {
+      value: "system",
+      label: t.settings.languageSystem(languageName(deviceLanguage())),
+    },
+    ...LANGUAGES.map((language) => ({
+      value: language.value,
+      label: language.name,
+    })),
+  ];
+  const currentLanguage = languageOptions.find(
+    (option) => option.value === settings.language,
+  );
+  const currentStyle = findAppStyle(settings.chatStyle, settings.customStyles);
 
   return (
-    <SettingsPage title="Settings">
+    <SettingsPage title={t.settings.title}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Profile: ${profile?.displayName ?? "No name"}`}
+        accessibilityLabel={t.settings.profileLabel(
+          profile?.displayName ?? t.settings.noName,
+        )}
         onPress={() => router.push("/settings/profile")}
         style={({ pressed }) => [
           styles.profile,
@@ -47,7 +67,7 @@ export default function SettingsScreen() {
             numberOfLines={1}
             style={[styles.name, { color: colors.headerText }]}
           >
-            {profile?.displayName || "Add your name"}
+            {profile?.displayName || t.settings.addYourName}
           </Text>
           {profile?.email && (
             <Text
@@ -65,44 +85,62 @@ export default function SettingsScreen() {
 
       <SettingRow
         icon="key"
-        title="Account"
-        subtitle="Password, sign-in methods, delete account"
+        title={t.settings.account}
+        subtitle={t.settings.accountSubtitle}
         onPress={() => router.push("/settings/account")}
       />
       <SettingRow
         icon="lists"
-        title="Lists"
-        subtitle="Date and time format"
+        title={t.settings.lists}
+        subtitle={t.settings.listsSubtitle}
         onPress={() => router.push("/settings/lists")}
       />
       <SettingRow
         icon="bell"
-        title="Notifications"
+        title={t.settings.notifications}
         subtitle={
           !settings.remindersEnabled
-            ? "Event reminders off"
+            ? t.settings.remindersOff
             : settings.notifyFullScreen
-              ? "Full-page alerts, snooze"
-              : "Banners, sound, vibration"
+              ? t.settings.fullPageSubtitle
+              : t.settings.bannerSubtitle
         }
         onPress={() => router.push("/settings/notifications")}
       />
       <SettingRow
         icon="theme"
-        title="Theme"
-        subtitle={`${currentTheme?.label} · ${currentStyle.name} · font size, wallpaper`}
+        title={t.settings.theme}
+        subtitle={t.settings.themeSubtitle(
+          t.themeMode[settings.theme],
+          t.styles[currentStyle.id] ?? currentStyle.name,
+        )}
         onPress={() => router.push("/settings/theme")}
       />
       <SettingRow
+        icon="globe"
+        title={t.settings.language}
+        subtitle={currentLanguage?.label}
+        onPress={() => setLanguageOpen(true)}
+      />
+      <SettingRow
         icon="help"
-        title="Help"
-        subtitle="How to use Quick List, app info"
+        title={t.settings.help}
+        subtitle={t.settings.helpSubtitle}
         onPress={() => router.push("/settings/help")}
       />
 
       <Text style={[styles.footer, { color: colors.subText }]}>
-        Quick List · version {appVersion}
+        {t.settings.version(appVersion)}
       </Text>
+
+      <OptionDialog
+        visible={languageOpen}
+        title={t.settings.language}
+        options={languageOptions}
+        value={settings.language}
+        onSelect={(language) => updateSettings({ language })}
+        onClose={() => setLanguageOpen(false)}
+      />
     </SettingsPage>
   );
 }

@@ -6,6 +6,7 @@ import type { CalendarEvent } from "@/data/lists-store";
 import type { TodoList } from "@/data/todo-lists";
 import type { DateFormatter } from "@/lib/date-format";
 import { repeatLabel } from "@/lib/repeat";
+import { lowerFirst, useStrings } from "@/lib/i18n";
 
 type EventRowProps = {
   event: CalendarEvent;
@@ -26,6 +27,7 @@ export function EventRow({
   onLongPress,
 }: EventRowProps) {
   const colors = useWhatsAppColors();
+  const t = useStrings();
   const fontScale = useFontScale();
   const past = event.at <= now;
   const reminding = event.remind && !event.done && !past;
@@ -35,11 +37,17 @@ export function EventRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${event.title}, ${formatDate.time(event.at)}${
-        event.done ? ", done" : past ? ", passed" : ""
-      }${event.repeat ? `, ${repeatLabel(event.repeat).toLowerCase()}` : ""}${list ? `, in ${list.name}` : ""}`}
+      accessibilityLabel={[
+        event.title,
+        formatDate.time(event.at),
+        event.done ? t.calendar.done : past ? t.calendar.passed : null,
+        event.repeat ? lowerFirst(repeatLabel(event.repeat)) : null,
+        list ? t.calendar.inList(list.name) : null,
+      ]
+        .filter(Boolean)
+        .join(", ")}
       accessibilityHint={
-        onLongPress ? "Opens the list. Long press to edit." : "Opens the list"
+        onLongPress ? t.calendar.openEditHint : t.calendar.openHint
       }
       onPress={onPress}
       onLongPress={onLongPress}

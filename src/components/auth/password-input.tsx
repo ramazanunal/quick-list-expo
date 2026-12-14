@@ -12,6 +12,7 @@ import {
 import { Icon } from "@/components/ui/icon";
 import { useWhatsAppColors } from "@/constants/whatsapp";
 import { PASSWORD_RULES } from "@/lib/email-auth";
+import { useStrings } from "@/lib/i18n";
 
 type PasswordInputProps = Omit<
   TextInputProps,
@@ -26,10 +27,12 @@ type PasswordInputProps = Omit<
 export function PasswordInput({
   ref,
   isNew,
-  placeholder = "Password",
+  placeholder: placeholderProp,
   ...props
 }: PasswordInputProps) {
   const colors = useWhatsAppColors();
+  const t = useStrings();
+  const placeholder = placeholderProp ?? t.password.password;
   const [visible, setVisible] = useState(false);
 
   return (
@@ -49,7 +52,7 @@ export function PasswordInput({
       />
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={visible ? "Hide password" : "Show password"}
+        accessibilityLabel={visible ? t.password.hide : t.password.show}
         hitSlop={8}
         onPress={() => setVisible((current) => !current)}
         style={styles.eyeButton}
@@ -67,16 +70,18 @@ export function PasswordInput({
 /** Live checklist of PASSWORD_RULES for a new password. */
 export function PasswordRules({ password }: { password: string }) {
   const colors = useWhatsAppColors();
+  const t = useStrings();
 
   return (
-    <View style={styles.rules} accessibilityLabel="Password must have">
+    <View style={styles.rules} accessibilityLabel={t.password.mustHave}>
       {PASSWORD_RULES.map((rule) => {
         const met = rule.test(password);
+        const label = rule.label(t);
         return (
           <View
-            key={rule.label}
+            key={label}
             accessible
-            accessibilityLabel={`${rule.label}: ${met ? "done" : "missing"}`}
+            accessibilityLabel={`${label}: ${met ? t.password.met : t.password.missing}`}
             style={styles.rule}
           >
             {met ? (
@@ -90,7 +95,7 @@ export function PasswordRules({ password }: { password: string }) {
                 { color: met ? colors.headerText : colors.subText },
               ]}
             >
-              {rule.label}
+              {label}
             </Text>
           </View>
         );

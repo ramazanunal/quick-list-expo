@@ -11,6 +11,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Icon } from "@/components/ui/icon";
 import { useWhatsAppColors } from "@/constants/whatsapp";
 import { formatDuration, type PickedFile } from "@/lib/attachments";
+import { getStrings, useStrings } from "@/lib/i18n";
 
 /** Voice notes shorter than this are treated as accidental taps. */
 const MIN_DURATION_MS = 700;
@@ -31,6 +32,7 @@ export function VoiceRecorderBar({
   onError,
 }: VoiceRecorderBarProps) {
   const colors = useWhatsAppColors();
+  const t = useStrings();
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const state = useAudioRecorderState(recorder, 200);
   const finished = useRef(false);
@@ -40,9 +42,7 @@ export function VoiceRecorderBar({
     (async () => {
       const permission = await requestRecordingPermissionsAsync();
       if (!permission.granted) {
-        onError(
-          "Quick List needs access to your microphone to record voice notes. You can allow it in your phone's settings.",
-        );
+        onError(getStrings().permissions.microphone);
         return;
       }
       await setAudioModeAsync({
@@ -55,7 +55,7 @@ export function VoiceRecorderBar({
       recorder.record();
     })().catch((error) => {
       console.warn("Recording failed", error);
-      onError("Couldn't start recording. Please try again.");
+      onError(getStrings().media.recordFailed);
     });
 
     return () => {
@@ -96,7 +96,7 @@ export function VoiceRecorderBar({
       });
     } catch (error) {
       console.warn("Stopping recording failed", error);
-      onError("Couldn't save the voice note. Please try again.");
+      onError(getStrings().media.saveVoiceFailed);
     }
   };
 
@@ -110,7 +110,7 @@ export function VoiceRecorderBar({
       <View style={[styles.pill, { backgroundColor: colors.input }]}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Cancel recording"
+          accessibilityLabel={t.media.cancelRecording}
           hitSlop={8}
           onPress={cancel}
           style={styles.trash}
@@ -119,16 +119,20 @@ export function VoiceRecorderBar({
         </Pressable>
         <View style={[styles.dot, { backgroundColor: colors.danger }]} />
         <Text
-          accessibilityLabel={`Recording, ${formatDuration(state.durationMillis)}`}
+          accessibilityLabel={t.media.recordingLabel(
+            formatDuration(state.durationMillis),
+          )}
           style={[styles.timer, { color: colors.headerText }]}
         >
           {formatDuration(state.durationMillis)}
         </Text>
-        <Text style={[styles.hint, { color: colors.subText }]}>Recording…</Text>
+        <Text style={[styles.hint, { color: colors.subText }]}>
+          {t.media.recording}
+        </Text>
       </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Send voice note"
+        accessibilityLabel={t.media.sendVoice}
         onPress={send}
         style={({ pressed }) => [
           styles.send,

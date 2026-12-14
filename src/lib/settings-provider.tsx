@@ -13,7 +13,8 @@ import * as SplashScreen from "expo-splash-screen";
 
 import { cacheKeys, readCache, writeCache } from "@/data/local-cache";
 import { db } from "@/lib/firebase";
-import type { FontSizeSetting } from "@/constants/app-styles";
+import type { CustomStyle, FontSizeSetting } from "@/constants/app-styles";
+import { resolveLanguage, setLanguage, type LanguageSetting } from "@/lib/i18n";
 import { setReminderPrefs } from "@/lib/reminders";
 import { Appearance } from "react-native";
 
@@ -25,11 +26,15 @@ export type TimeFormatSetting = "auto" | "12h" | "24h";
 export type ThemeSetting = "system" | "light" | "dark";
 
 export type Settings = {
+  /** App language; "system" follows the phone. */
+  language: LanguageSetting;
   dateFormat: DateFormatSetting;
   timeFormat: TimeFormatSetting;
   theme: ThemeSetting;
-  /** App-wide color style: one of APP_STYLES' ids. */
+  /** App-wide color style: an APP_STYLES or customStyles id. */
   chatStyle: string;
+  /** Styles the user made. */
+  customStyles: CustomStyle[];
   /** Style colors the whole app (true) or only the inside of lists. */
   styleAppWide: boolean;
   /** Size of content text: items, lists and events. */
@@ -48,10 +53,12 @@ export type Settings = {
 };
 
 const DEFAULTS: Settings = {
+  language: "system",
   dateFormat: "auto",
   timeFormat: "auto",
   theme: "system",
   chatStyle: "classic",
+  customStyles: [],
   styleAppWide: true,
   fontSize: "medium",
   wallpaperColor: null,
@@ -125,7 +132,13 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     );
   }, [settings.theme]);
 
-  // After the effect above, so the right light/dark mode shows first.
+  // Before the splash screen hides, so the first screen is in the right
+  // language.
+  useEffect(() => {
+    setLanguage(settings.language);
+  }, [settings.language]);
+
+  // After the effects above, so the right light/dark mode shows first.
   useEffect(() => {
     if (ready) SplashScreen.hide();
   }, [ready]);
@@ -137,8 +150,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       sound: settings.notifySound,
       vibrate: settings.notifyVibrate,
       fullScreen: settings.notifyFullScreen,
+      language: resolveLanguage(settings.language),
     });
   }, [
+    settings.language,
     settings.remindersEnabled,
     settings.notifySound,
     settings.notifyVibrate,

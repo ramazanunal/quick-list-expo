@@ -31,8 +31,14 @@ const ICONS = {
   help: { ios: "questionmark.circle", android: "help" },
   info: { ios: "info.circle", android: "info" },
   theme: { ios: "circle.lefthalf.filled", android: "brightness_6" },
+  palette: { ios: "paintpalette", android: "palette" },
   lists: { ios: "list.bullet", android: "format_list_bulleted" },
   tip: { ios: "lightbulb", android: "lightbulb" },
+  feedback: {
+    ios: "bubble.left.and.exclamationmark.bubble.right",
+    android: "feedback",
+  },
+  bug: { ios: "ladybug", android: "bug_report" },
   deleteAccount: {
     ios: "person.crop.circle.badge.xmark",
     android: "person_remove",

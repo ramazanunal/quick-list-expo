@@ -1,3 +1,5 @@
+import { getStrings, lowerFirst } from "@/lib/i18n";
+
 export type RepeatUnit = "day" | "week" | "month" | "year";
 
 /** How an event repeats: every `every` days, weeks, months or years. */
@@ -22,11 +24,10 @@ export function isPreset(repeat: Repeat) {
   return REPEAT_PRESETS.some((preset) => sameRepeat(preset, repeat));
 }
 
-/** "Every day", "Every 2 days", "Every week"… */
-export function repeatLabel(repeat: Repeat) {
-  return repeat.every === 1
-    ? `Every ${repeat.unit}`
-    : `Every ${repeat.every} ${repeat.unit}s`;
+/** "Every day", "Every 2 days", "Every week"… (lowercase inside a sentence). */
+export function repeatLabel(repeat: Repeat, lower = false) {
+  const label = getStrings().repeat.every(repeat.every, repeat.unit);
+  return lower ? lowerFirst(label) : label;
 }
 
 /**

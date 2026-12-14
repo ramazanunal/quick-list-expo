@@ -23,6 +23,7 @@ import type { Attachment, ListEntry } from "@/data/todo-lists";
 import { formatBytes, formatDuration } from "@/lib/attachments";
 import { useDateFormatter } from "@/lib/date-format";
 import { firstUrl, hostname } from "@/lib/links";
+import { useStrings } from "@/lib/i18n";
 
 type Tab = "media" | "audio" | "docs" | "links";
 
@@ -37,6 +38,7 @@ type LinkEntry = { item: ListEntry; url: string };
 export default function ListMediaPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const colors = useWhatsAppColors();
+  const t = useStrings();
   const formatDate = useDateFormatter();
   const { width } = useWindowDimensions();
   const { items, loading } = useListItems(id);
@@ -80,13 +82,13 @@ export default function ListMediaPage() {
       .join(" · ");
 
   return (
-    <SettingsPage title="Media, links and docs" scroll={false}>
+    <SettingsPage title={t.list.mediaLabel} scroll={false}>
       <Tabs
         tabs={[
-          { value: "media", label: "Media" },
-          { value: "audio", label: "Audio" },
-          { value: "docs", label: "Docs" },
-          { value: "links", label: "Links" },
+          { value: "media", label: t.media.media },
+          { value: "audio", label: t.media.audio },
+          { value: "docs", label: t.media.docs },
+          { value: "links", label: t.media.links },
         ]}
         value={tab}
         onChange={setTab}
@@ -100,13 +102,13 @@ export default function ListMediaPage() {
           keyExtractor={(item) => item.id}
           columnWrapperStyle={{ gap: GAP }}
           contentContainerStyle={{ gap: GAP, paddingBottom: 24 }}
-          ListEmptyComponent={empty("gallery", "No photos or videos yet.")}
+          ListEmptyComponent={empty("gallery", t.media.noMedia)}
           renderItem={({ item }) => {
             const isVideo = item.attachment.kind === "video";
             return (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`${isVideo ? "Video" : "Photo"}, ${formatDate.shortDate(item.createdAt)}`}
+                accessibilityLabel={`${isVideo ? t.list.video : t.list.photo}, ${formatDate.shortDate(item.createdAt)}`}
                 onPress={() => setViewing(item.attachment)}
                 style={({ pressed }) => [
                   { width: tile, height: tile },
@@ -148,7 +150,7 @@ export default function ListMediaPage() {
           data={audio}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
-          ListEmptyComponent={empty("audio", "No voice notes or audio yet.")}
+          ListEmptyComponent={empty("audio", t.media.noAudio)}
           renderItem={({ item }) => (
             <View style={[styles.row, { borderBottomColor: colors.divider }]}>
               <View style={styles.grow}>
@@ -159,7 +161,7 @@ export default function ListMediaPage() {
                   onLongPress={() => {}}
                 />
                 <Text style={[styles.meta, { color: colors.subText }]}>
-                  {meta(item, item.attachment.voice && "Voice message")}
+                  {meta(item, item.attachment.voice && t.list.voiceMessage)}
                 </Text>
               </View>
             </View>
@@ -173,14 +175,14 @@ export default function ListMediaPage() {
           data={docs}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
-          ListEmptyComponent={empty("document", "No documents yet.")}
+          ListEmptyComponent={empty("document", t.media.noDocs)}
           renderItem={({ item }) => {
             const extension =
               item.attachment.name.split(".").pop()?.toUpperCase() ?? "";
             return (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Open ${item.attachment.name}`}
+                accessibilityLabel={t.media.open(item.attachment.name)}
                 onPress={() => WebBrowser.openBrowserAsync(item.attachment.url)}
                 style={({ pressed }) => [
                   styles.row,
@@ -214,7 +216,7 @@ export default function ListMediaPage() {
           data={links}
           keyExtractor={({ item }) => item.id}
           contentContainerStyle={styles.list}
-          ListEmptyComponent={empty("globe", "No links yet.")}
+          ListEmptyComponent={empty("globe", t.media.noLinks)}
           renderItem={({ item: { item, url } }) => (
             <Pressable
               accessibilityRole="link"

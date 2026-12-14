@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
 import { Icon } from "@/components/ui/icon";
 import { useWhatsAppColors } from "@/constants/whatsapp";
 import { ALL_GROUP } from "@/data/lists-store";
+import { useStrings } from "@/lib/i18n";
 
 type ListCategoryTabsProps = {
   groups: string[];
@@ -20,6 +21,7 @@ export function ListCategoryTabs({
   onAddGroup,
 }: ListCategoryTabsProps) {
   const colors = useWhatsAppColors();
+  const t = useStrings();
 
   return (
     <ScrollView
@@ -38,9 +40,7 @@ export function ListCategoryTabs({
             key={group}
             accessibilityRole="button"
             accessibilityState={{ selected }}
-            accessibilityHint={
-              editable ? "Long press to edit or delete this group" : undefined
-            }
+            accessibilityHint={editable ? t.home.groupHint : undefined}
             onPress={() => onSelect(group)}
             onLongPress={editable ? () => onLongPressGroup(group) : undefined}
             style={({ pressed }) => [
@@ -57,7 +57,7 @@ export function ListCategoryTabs({
                 { color: selected ? colors.chipTextSelected : colors.chipText },
               ]}
             >
-              {group}
+              {editable ? group : t.home.all}
             </Text>
           </Pressable>
         );
@@ -65,7 +65,7 @@ export function ListCategoryTabs({
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="New group"
+        accessibilityLabel={t.home.newGroup}
         onPress={onAddGroup}
         style={({ pressed }) => [
           styles.chip,

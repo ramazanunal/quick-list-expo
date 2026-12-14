@@ -3,9 +3,11 @@ import {
   ActivityIndicator,
   Alert,
   type TextInputInstance,
+  type ViewInstance,
   BackHandler,
   FlatList,
   KeyboardAvoidingView,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -16,7 +18,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 
-import { AttachSheet, type AttachChoice } from "@/components/chat/attach-sheet";
+import {
+  AttachSheet,
+  type AttachAnchor,
+  type AttachChoice,
+} from "@/components/chat/attach-sheet";
 import { AttachmentView, MEDIA_WIDTH } from "@/components/chat/attachment-view";
 import { EventDialog } from "@/components/chat/event-dialog";
 import { LinkPreviewCard } from "@/components/chat/link-preview-card";
@@ -25,7 +31,11 @@ import { MediaViewer } from "@/components/chat/media-viewer";
 import { VoiceRecorderBar } from "@/components/chat/voice-recorder";
 import { ConfirmDialog } from "@/components/ui/dialogs";
 import { Icon, type IconName } from "@/components/ui/icon";
-import { useFontScale, useWhatsAppColors } from "@/constants/whatsapp";
+import {
+  useFontScale,
+  useIconBackground,
+  useWhatsAppColors,
+} from "@/constants/whatsapp";
 import {
   itemPreview,
   useListItems,
@@ -51,6 +61,8 @@ import {
   useDateFormatter,
   type DateFormatter,
 } from "@/lib/date-format";
+import { lowerFirst, useStrings } from "@/lib/i18n";
+import { useWideLayout } from "@/lib/wide-layout";
 
 type Row =
   | { type: "date"; key: string; label: string }
@@ -97,23 +109,40 @@ function buildRows(items: ListEntry[], formatDate: DateFormatter): Row[] {
 }
 
 export default function ListPage() {
+  const t = useStrings();
+  const wide = useWideLayout();
   const { id } = useLocalSearchParams<{ id: string }>();
   const colors = useWhatsAppColors();
+  const iconBackground = useIconBackground();
   const chat = useChatColors();
   const fontScale = useFontScale();
   const {
     lists,
     addItem,
     sendAttachments,
-    toggleItem,
     deleteItems,
     ensureLinkPreview,
     editItemText,
   } = useLists();
   const list = lists.find((l) => l.id === id);
-  const { items, loading } = useListItems(id);
+  const [searching, setSearching] = useState(false);
+  // The newest items load first and older ones as the user scrolls up.
+  // Searching needs them all.
+  const { items, loading, hasMore, loadingMore, loadMore } = useListItems(id, {
+    paged: !searching,
+  });
   const { uploads, retry, dismiss } = useUploads(id);
   const [attachOpen, setAttachOpen] = useState(false);
+  // Where the attach button is on screen, so the wide web menu opens by it.
+  const attachButton = useRef<ViewInstance>(null);
+  const [attachAnchor, setAttachAnchor] = useState<AttachAnchor>();
+  const openAttach = () => {
+    if (!wide || !attachButton.current) return setAttachOpen(true);
+    attachButton.current.measureInWindow((x, y, width) => {
+      setAttachAnchor({ right: x + width, top: y });
+      setAttachOpen(true);
+    });
+  };
   const [eventOpen, setEventOpen] = useState(false);
   const [recording, setRecording] = useState(false);
   const [viewing, setViewing] = useState<Attachment | null>(null);
@@ -144,7 +173,6 @@ export default function ListPage() {
   const listRef = useRef<FlatList<Row>>(null);
   const [input, setInput] = useState("");
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
-  const [searching, setSearching] = useState(false);
   const [search, setSearch] = useState("");
   const query = searching ? search.trim().toLowerCase() : "";
 
@@ -167,6 +195,9 @@ export default function ListPage() {
           ],
     [items, formatDate, uploads, query],
   );
+  // The list is inverted, so it opens at the newest item without scrolling:
+  // the first row sits at the bottom, next to the input bar.
+  const newestFirst = useMemo(() => [...rows].reverse(), [rows]);
   const selecting = selected.size > 0;
   const selectedItems = items.filter((item) => selected.has(item.id));
   // Copy works on text; share sends text, or one photo, video or file.
@@ -186,7 +217,6 @@ export default function ListPage() {
       ),
     [items],
   );
-  const doneCount = items.filter((item) => item.done).length;
   const canSend = input.trim().length > 0;
   // One event or one text-only item can be edited.
   const editable =
@@ -239,9 +269,9 @@ export default function ListPage() {
       return next;
     });
 
+  // A tap only does something while selecting; long press starts that.
   const onPressItem = (item: ListEntry) => {
     if (selecting) toggleSelected(item.id);
-    else toggleItem(id, item);
   };
 
   const confirmDelete = () => {
@@ -265,7 +295,7 @@ export default function ListPage() {
     console.warn(title, error);
     Alert.alert(
       title,
-      error instanceof Error ? error.message : "Please try again.",
+      error instanceof Error ? error.message : t.common.tryAgain,
     );
   };
 
@@ -273,12 +303,12 @@ export default function ListPage() {
   const itemText = (item: ListEntry) =>
     item.remindAt === undefined
       ? item.text
-      : `${item.text}\n${formatDate.eventDay(item.remindAt)} · ${formatDate.time(item.remindAt)}${item.repeat ? ` · ${repeatLabel(item.repeat).toLowerCase()}` : ""}`;
+      : `${item.text}\n${formatDate.eventDay(item.remindAt)} · ${formatDate.time(item.remindAt)}${item.repeat ? ` · ${repeatLabel(item.repeat, true)}` : ""}`;
 
   const copySelected = () => {
     copyText(selectedItems.map(itemText).join("\n"))
       .then(clearSelection)
-      .catch(showError("Couldn't copy"));
+      .catch(showError(t.list.copyFailed));
   };
 
   const shareSelected = () => {
@@ -289,7 +319,7 @@ export default function ListPage() {
     setSharing(true);
     share
       .then(clearSelection)
-      .catch(showError("Couldn't share"))
+      .catch(showError(t.list.shareFailed))
       .finally(() => setSharing(false));
   };
 
@@ -308,7 +338,7 @@ export default function ListPage() {
       .then((files) => {
         if (files.length > 0) sendAttachments(id, files);
       })
-      .catch(showError("Couldn't add the attachment"));
+      .catch(showError(t.list.attachFailed));
   };
 
   const sendItem = () => {
@@ -325,6 +355,8 @@ export default function ListPage() {
     }
     addItem(id, text);
     setInput("");
+    // Show what was just added, even if the user had scrolled up.
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
   };
 
   return (
@@ -350,7 +382,7 @@ export default function ListPage() {
           <View style={styles.headerRow}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Cancel selection"
+              accessibilityLabel={t.home.cancelSelection}
               hitSlop={12}
               onPress={clearSelection}
               style={styles.iconButton}
@@ -363,7 +395,7 @@ export default function ListPage() {
             {textOnly && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Copy text"
+                accessibilityLabel={t.list.copyText}
                 hitSlop={6}
                 onPress={copySelected}
                 style={styles.iconButton}
@@ -374,7 +406,7 @@ export default function ListPage() {
             {canShare && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Share"
+                accessibilityLabel={t.media.share}
                 accessibilityState={{ busy: sharing }}
                 disabled={sharing}
                 hitSlop={6}
@@ -392,7 +424,9 @@ export default function ListPage() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
-                  editable.remindAt !== undefined ? "Edit event" : "Edit item"
+                  editable.remindAt !== undefined
+                    ? t.list.editEvent
+                    : t.list.editItem
                 }
                 hitSlop={6}
                 onPress={() => {
@@ -412,7 +446,7 @@ export default function ListPage() {
             )}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Delete ${selected.size} selected items`}
+              accessibilityLabel={t.list.deleteSelected(selected.size)}
               hitSlop={12}
               onPress={confirmDelete}
               style={styles.iconButton}
@@ -424,7 +458,7 @@ export default function ListPage() {
           <View style={styles.headerRow}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Close search"
+              accessibilityLabel={t.list.closeSearch}
               hitSlop={12}
               onPress={closeSearch}
               style={styles.backButton}
@@ -432,8 +466,8 @@ export default function ListPage() {
               <Icon name="back" color={colors.headerIcon} />
             </Pressable>
             <TextInput
-              accessibilityLabel="Search this list"
-              placeholder="Search…"
+              accessibilityLabel={t.list.searchList}
+              placeholder={t.list.searchPlaceholder}
               placeholderTextColor={colors.subText}
               autoFocus
               returnKeyType="search"
@@ -444,7 +478,7 @@ export default function ListPage() {
             {search.length > 0 && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Clear search"
+                accessibilityLabel={t.home.clearSearch}
                 hitSlop={12}
                 onPress={() => setSearch("")}
                 style={styles.iconButton}
@@ -454,26 +488,32 @@ export default function ListPage() {
             )}
           </View>
         ) : (
-          <View style={styles.headerRow}>
+          <View style={[styles.headerRow, wide && styles.headerRowWide]}>
+            {!wide && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t.common.back}
+                hitSlop={12}
+                onPress={() => router.back()}
+                style={styles.backButton}
+              >
+                <Icon name="back" color={colors.headerIcon} />
+              </Pressable>
+            )}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Back"
-              hitSlop={12}
-              onPress={() => router.back()}
-              style={styles.backButton}
-            >
-              <Icon name="back" color={colors.headerIcon} />
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityHint="Opens media, links and docs"
+              accessibilityHint={t.list.mediaHint}
               onPress={openMedia}
               style={styles.headerInfo}
             >
               <View
                 style={[
                   styles.avatar,
-                  { backgroundColor: list?.iconBackground ?? colors.inputBar },
+                  {
+                    backgroundColor: list
+                      ? iconBackground(list.iconBackground)
+                      : colors.inputBar,
+                  },
                 ]}
               >
                 <Text style={styles.avatarIcon}>{list?.icon ?? "📝"}</Text>
@@ -485,16 +525,11 @@ export default function ListPage() {
                 >
                   {list?.name ?? ""}
                 </Text>
-                <Text
-                  style={[styles.headerSubtitle, { color: colors.subText }]}
-                >
-                  {doneCount}/{items.length} done
-                </Text>
               </View>
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Media, links and docs"
+              accessibilityLabel={t.list.mediaLabel}
               hitSlop={6}
               onPress={openMedia}
               style={styles.iconButton}
@@ -503,7 +538,7 @@ export default function ListPage() {
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Search"
+              accessibilityLabel={t.home.search}
               hitSlop={6}
               onPress={() => setSearching(true)}
               style={styles.iconButton}
@@ -517,14 +552,28 @@ export default function ListPage() {
       <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <FlatList
           ref={listRef}
-          data={rows}
+          inverted
+          data={newestFirst}
           keyExtractor={(row) => row.key}
           extraData={selected}
           style={styles.flex}
           contentContainerStyle={styles.messages}
           keyboardShouldPersistTaps="handled"
-          onContentSizeChange={() =>
-            listRef.current?.scrollToEnd({ animated: true })
+          // Near the top (the end of an inverted list): load older items.
+          onEndReached={hasMore ? loadMore : undefined}
+          onEndReachedThreshold={0.5}
+          // New items keep the reader's place unless they're at the bottom.
+          maintainVisibleContentPosition={{
+            minIndexForVisible: 0,
+            autoscrollToTopThreshold: 80,
+          }}
+          ListFooterComponent={
+            loadingMore ? (
+              <ActivityIndicator
+                color={colors.accent}
+                style={styles.loadingMore}
+              />
+            ) : undefined
           }
           ListEmptyComponent={
             loading || (searching && !query) ? undefined : (
@@ -535,9 +584,7 @@ export default function ListPage() {
                     { backgroundColor: colors.header, color: colors.subText },
                   ]}
                 >
-                  {query
-                    ? `No items match “${search.trim()}”.`
-                    : "No items yet. Type below to add one."}
+                  {query ? t.list.noMatch(search.trim()) : t.list.empty}
                 </Text>
               </View>
             )
@@ -561,10 +608,11 @@ export default function ListPage() {
             if (row.type === "upload") {
               const { upload } = row;
               return (
-                <View style={styles.itemRow}>
+                <View style={[styles.itemRow, wide && styles.itemRowWide]}>
                   <View
                     style={[
                       styles.bubble,
+                      wide && styles.bubbleWide,
                       styles.uploadBubble,
                       { backgroundColor: chat.bubble },
                     ]}
@@ -579,7 +627,9 @@ export default function ListPage() {
                         numberOfLines={1}
                         style={[styles.uploadName, { color: chat.bubbleText }]}
                       >
-                        {upload.file.voice ? "Voice message" : upload.file.name}
+                        {upload.file.voice
+                          ? t.list.voiceMessage
+                          : upload.file.name}
                       </Text>
                     </View>
                     {upload.error ? (
@@ -591,7 +641,7 @@ export default function ListPage() {
                         </Text>
                         <Pressable
                           accessibilityRole="button"
-                          accessibilityLabel="Retry upload"
+                          accessibilityLabel={t.list.retryUpload}
                           hitSlop={8}
                           onPress={() => retry(upload.id)}
                         >
@@ -599,7 +649,7 @@ export default function ListPage() {
                         </Pressable>
                         <Pressable
                           accessibilityRole="button"
-                          accessibilityLabel="Cancel upload"
+                          accessibilityLabel={t.list.cancelUpload}
                           hitSlop={8}
                           onPress={() => dismiss(upload.id)}
                         >
@@ -645,20 +695,30 @@ export default function ListPage() {
 
             return (
               <Pressable
-                accessibilityRole={selecting ? "button" : "checkbox"}
+                // The web renders "button" as <button>, which can't hold the
+                // bubble's own buttons (event card, attachments): a checkbox
+                // there, checked when selected.
+                accessibilityRole={
+                  !selecting
+                    ? undefined
+                    : Platform.OS === "web"
+                      ? "checkbox"
+                      : "button"
+                }
                 accessibilityState={
-                  selecting ? { selected: isSelected } : { checked: item.done }
+                  !selecting
+                    ? undefined
+                    : Platform.OS === "web"
+                      ? { checked: isSelected }
+                      : { selected: isSelected }
                 }
-                accessibilityHint={
-                  selecting
-                    ? "Selects or deselects this item"
-                    : "Toggles done. Long press to select items."
-                }
+                accessibilityHint={selecting ? t.list.selectHint : undefined}
                 onPress={() => onPressItem(item)}
                 onLongPress={() => toggleSelected(item.id)}
                 delayLongPress={300}
                 style={[
                   styles.itemRow,
+                  wide && styles.itemRowWide,
                   isSelected && { backgroundColor: colors.selectedRow },
                 ]}
               >
@@ -666,6 +726,7 @@ export default function ListPage() {
                   <View
                     style={[
                       styles.bubble,
+                      wide && styles.bubbleWide,
                       item.link && styles.bubbleWithLink,
                       item.attachment && styles.bubbleWithMedia,
                       { backgroundColor: chat.bubble },
@@ -683,13 +744,13 @@ export default function ListPage() {
                     {isEvent && (
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel="Add event to phone calendar"
+                        accessibilityLabel={t.list.addToCalendar}
                         disabled={selecting}
                         onPress={() =>
                           addToPhoneCalendar({
                             title: item.text,
                             start: new Date(eventAt),
-                          }).catch(showError("Couldn't add to your calendar"))
+                          }).catch(showError(t.list.calendarFailed))
                         }
                         onLongPress={() => toggleSelected(item.id)}
                         style={[
@@ -711,7 +772,7 @@ export default function ListPage() {
                             {formatDate.eventDay(eventAt)} ·{" "}
                             {formatDate.time(eventAt)}
                             {item.repeat
-                              ? ` · ${repeatLabel(item.repeat).toLowerCase()}`
+                              ? ` · ${repeatLabel(item.repeat, true)}`
                               : ""}
                           </Text>
                           <Text
@@ -721,9 +782,13 @@ export default function ListPage() {
                             ]}
                           >
                             {reminding
-                              ? `Reminder: ${offsetSentence(item.remindBefore ?? 0).toLowerCase()} · `
+                              ? `${t.list.reminder(
+                                  lowerFirst(
+                                    offsetSentence(item.remindBefore ?? 0),
+                                  ),
+                                )} · `
                               : ""}
-                            Tap to add to calendar
+                            {t.list.tapToAdd}
                           </Text>
                         </View>
                         {reminding && (
@@ -752,7 +817,6 @@ export default function ListPage() {
                             lineHeight: 21 * fontScale,
                           },
                           { color: chat.bubbleText },
-                          item.done && styles.doneText,
                           item.attachment && styles.mediaCaption,
                         ]}
                       />
@@ -766,12 +830,6 @@ export default function ListPage() {
                       >
                         {formatDate.time(item.createdAt)}
                       </Text>
-                      <Icon
-                        name="check"
-                        size={15}
-                        color={item.done ? colors.tickDone : colors.tick}
-                        style={styles.ticks}
-                      />
                     </View>
                   </View>
                 )}
@@ -793,7 +851,7 @@ export default function ListPage() {
               onCancel={() => setRecording(false)}
               onError={(message) => {
                 setRecording(false);
-                Alert.alert("Voice note", message);
+                Alert.alert(t.list.voiceNote, message);
               }}
             />
           ) : (
@@ -807,7 +865,7 @@ export default function ListPage() {
                   />
                   <View style={styles.editText}>
                     <Text style={[styles.editTitle, { color: colors.accent }]}>
-                      Edit item
+                      {t.list.editItem}
                     </Text>
                     <Text
                       numberOfLines={1}
@@ -818,7 +876,7 @@ export default function ListPage() {
                   </View>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Cancel editing"
+                    accessibilityLabel={t.list.cancelEditing}
                     hitSlop={10}
                     onPress={cancelEdit}
                   >
@@ -826,16 +884,18 @@ export default function ListPage() {
                   </Pressable>
                 </View>
               )}
-              <View style={styles.inputBar}>
+              <View style={[styles.inputBar, wide && styles.inputBarWide]}>
                 <View
                   style={[styles.inputPill, { backgroundColor: colors.input }]}
                 >
                   <TextInput
                     ref={inputRef}
                     accessibilityLabel={
-                      editingText ? "Edit item" : "Add an item"
+                      editingText ? t.list.editItem : t.list.addItemPlaceholder
                     }
-                    placeholder={editingText ? "Edit item" : "Add an item"}
+                    placeholder={
+                      editingText ? t.list.editItem : t.list.addItemPlaceholder
+                    }
                     placeholderTextColor={colors.subText}
                     returnKeyType="send"
                     submitBehavior="submit"
@@ -850,10 +910,11 @@ export default function ListPage() {
                   />
                   {!editingText && (
                     <Pressable
+                      ref={attachButton}
                       accessibilityRole="button"
-                      accessibilityLabel="Attach"
+                      accessibilityLabel={t.list.attach}
                       hitSlop={6}
-                      onPress={() => setAttachOpen(true)}
+                      onPress={openAttach}
                       style={styles.pillButton}
                     >
                       <Icon
@@ -867,7 +928,7 @@ export default function ListPage() {
                   {!canSend && !editingText && (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel="Create event"
+                      accessibilityLabel={t.list.createEvent}
                       hitSlop={6}
                       onPress={() => setEventOpen(true)}
                       style={styles.pillButton}
@@ -880,10 +941,10 @@ export default function ListPage() {
                   accessibilityRole="button"
                   accessibilityLabel={
                     editingText
-                      ? "Save"
+                      ? t.common.save
                       : canSend
-                        ? "Add item"
-                        : "Record voice note"
+                        ? t.list.addItem
+                        : t.list.recordVoice
                   }
                   accessibilityState={{ disabled: !!editingText && !canSend }}
                   disabled={!!editingText && !canSend}
@@ -912,6 +973,7 @@ export default function ListPage() {
 
       <AttachSheet
         visible={attachOpen}
+        anchor={attachAnchor}
         onSelect={onAttach}
         onClose={() => setAttachOpen(false)}
       />
@@ -945,15 +1007,11 @@ export default function ListPage() {
         visible={deleteConfirm.open}
         title={
           deleteConfirm.ids.length === 1
-            ? "Delete item?"
-            : `Delete ${deleteConfirm.ids.length} items?`
+            ? t.list.deleteOne
+            : t.list.deleteMany(deleteConfirm.ids.length)
         }
-        message={
-          deleteConfirm.withFiles
-            ? "Photos, videos, voice notes and files in them will be deleted too."
-            : undefined
-        }
-        confirmLabel="Delete"
+        message={deleteConfirm.withFiles ? t.list.deleteFilesToo : undefined}
+        confirmLabel={t.common.delete}
         danger
         onConfirm={deleteSelected}
         onClose={() =>
@@ -977,6 +1035,7 @@ const styles = StyleSheet.create({
     height: 60,
     paddingHorizontal: 8,
   },
+  headerRowWide: { paddingLeft: 16 },
   backButton: {
     width: 40,
     height: 40,
@@ -1030,11 +1089,11 @@ const styles = StyleSheet.create({
   headerText: { flex: 1, minWidth: 0 },
   searchInput: { flex: 1, fontSize: 17, paddingVertical: 8 },
   headerTitle: { fontSize: 17, fontWeight: "600" },
-  headerSubtitle: { fontSize: 13, marginTop: 1 },
   messages: {
     paddingVertical: 12,
     flexGrow: 1,
   },
+  loadingMore: { paddingVertical: 12 },
   dateRow: {
     alignItems: "center",
     marginVertical: 8,
@@ -1052,6 +1111,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 3,
   },
+  // Wide web layout: room on both sides, like WhatsApp Web's chat pane.
+  itemRowWide: { paddingHorizontal: "6%" },
   bubble: {
     alignSelf: "flex-end",
     maxWidth: "82%",
@@ -1062,6 +1123,8 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 2,
     boxShadow: "0 1px 0.5px rgba(11, 20, 26, 0.13)",
   },
+  // Wide windows: bubbles stay readable instead of spanning the pane.
+  bubbleWide: { maxWidth: "65%" },
   bubbleWithLink: {
     // Give the preview card room, like WhatsApp.
     width: "82%",
@@ -1104,10 +1167,6 @@ const styles = StyleSheet.create({
   track: { height: 4, borderRadius: 2, overflow: "hidden" },
   trackFill: { height: 4, borderRadius: 2 },
   bubbleText: { fontSize: 16, lineHeight: 21 },
-  doneText: {
-    textDecorationLine: "line-through",
-    opacity: 0.6,
-  },
   bubbleMeta: {
     flexDirection: "row",
     alignItems: "center",
@@ -1115,9 +1174,6 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   time: { fontSize: 11 },
-  ticks: {
-    marginLeft: 3,
-  },
   pressed: { opacity: 0.7 },
   emptyWrap: {
     flex: 1,
@@ -1130,6 +1186,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 6,
   },
+  inputBarWide: { paddingHorizontal: 16, paddingVertical: 10 },
   inputPill: {
     flex: 1,
     minWidth: 0,

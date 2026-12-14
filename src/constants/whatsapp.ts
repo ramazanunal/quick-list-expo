@@ -71,23 +71,26 @@ export const WhatsAppColors = {
  */
 export function useWhatsAppColors() {
   const mode = useColorScheme() === "dark" ? "dark" : "light";
-  const { chatStyle, styleAppWide } = useSettings().settings;
+  const { chatStyle, styleAppWide, customStyles } = useSettings().settings;
   return useMemo(
     () => ({
       ...WhatsAppColors[mode],
-      ...(styleAppWide ? findAppStyle(chatStyle)[mode] : {}),
+      ...(styleAppWide ? findAppStyle(chatStyle, customStyles)[mode] : {}),
     }),
-    [mode, chatStyle, styleAppWide],
+    [mode, chatStyle, styleAppWide, customStyles],
   );
 }
 
 /** The chosen style's colors, whether or not it colors the whole app. */
 export function useStyleColors() {
   const mode = useColorScheme() === "dark" ? "dark" : "light";
-  const { chatStyle } = useSettings().settings;
+  const { chatStyle, customStyles } = useSettings().settings;
   return useMemo(
-    () => ({ ...WhatsAppColors[mode], ...findAppStyle(chatStyle)[mode] }),
-    [mode, chatStyle],
+    () => ({
+      ...WhatsAppColors[mode],
+      ...findAppStyle(chatStyle, customStyles)[mode],
+    }),
+    [mode, chatStyle, customStyles],
   );
 }
 
@@ -97,4 +100,14 @@ export function useStyleColors() {
  */
 export function useFontScale() {
   return FONT_SCALES[useSettings().settings.fontSize] ?? 1;
+}
+
+/**
+ * Background for a list's icon circle: the list's own pastel in light mode,
+ * and one shared neutral circle for every list in dark mode.
+ */
+export function useIconBackground() {
+  const colors = useWhatsAppColors();
+  const dark = useColorScheme() === "dark";
+  return (color: string) => (dark ? colors.chip : color);
 }

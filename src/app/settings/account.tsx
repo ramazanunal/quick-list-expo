@@ -10,68 +10,69 @@ import {
 } from "@/components/settings/settings-ui";
 import { useAuth } from "@/lib/auth-provider";
 import { signOut } from "@/lib/google-sign-in";
-
-const PROVIDER_NAMES: Record<string, string> = {
-  password: "Email and password",
-  "google.com": "Google",
-};
+import { useStrings } from "@/lib/i18n";
 
 export default function AccountScreen() {
   const { profile } = useAuth();
   const providers = profile?.providers ?? [];
   const hasPassword = providers.includes("password");
+  const t = useStrings();
+  const providerNames: Record<string, string> = {
+    password: t.account.emailAndPassword,
+    "google.com": "Google",
+  };
 
   const confirmSignOut = () => {
-    Alert.alert("Sign out?", "Your lists stay saved in your account.", [
-      { text: "Cancel", style: "cancel" },
+    Alert.alert(t.account.signOutTitle, t.account.signOutMessage, [
+      { text: t.common.cancel, style: "cancel" },
       {
-        text: "Sign out",
+        text: t.account.signOut,
         style: "destructive",
         onPress: () =>
           signOut().catch((error) => {
             console.warn("Sign out failed", error);
-            Alert.alert("Couldn't sign out", "Please try again.");
+            Alert.alert(t.account.signOutFailed, t.common.tryAgain);
           }),
       },
     ]);
   };
 
   return (
-    <SettingsPage title="Account">
-      <SectionTitle>Sign-in</SectionTitle>
+    <SettingsPage title={t.account.title}>
+      <SectionTitle>{t.account.signIn}</SectionTitle>
       <SettingRow
         icon="mail"
-        title="Email address"
-        subtitle={profile?.email ?? "No email"}
+        title={t.account.emailAddress}
+        subtitle={profile?.email ?? t.account.noEmail}
       />
       <SettingRow
         icon="key"
-        title="Sign-in methods"
+        title={t.account.signInMethods}
         subtitle={
-          providers.map((id) => PROVIDER_NAMES[id] ?? id).join(", ") ||
-          "Unknown"
+          providers.map((id) => providerNames[id] ?? id).join(", ") ||
+          t.account.unknown
         }
       />
       {hasPassword ? (
         <SettingRow
           icon="lock"
-          title="Change password"
+          title={t.account.changePassword}
           onPress={() => router.push("/settings/change-password")}
         />
       ) : (
-        <Footnote>
-          {
-            "You sign in with Google, so there's no Quick List password to change."
-          }
-        </Footnote>
+        <Footnote>{t.account.googleOnly}</Footnote>
       )}
 
       <Divider />
 
-      <SettingRow icon="logout" title="Sign out" onPress={confirmSignOut} />
+      <SettingRow
+        icon="logout"
+        title={t.account.signOut}
+        onPress={confirmSignOut}
+      />
       <SettingRow
         icon="deleteAccount"
-        title="Delete account"
+        title={t.account.deleteAccount}
         danger
         onPress={() => router.push("/settings/delete-account")}
       />

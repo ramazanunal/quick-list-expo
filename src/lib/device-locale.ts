@@ -43,6 +43,16 @@ if (!localization && __DEV__) {
   );
 }
 
+/** The phone's preferred language, e.g. "tr", or null if unknown. */
+export function deviceLanguageCode(): string | null {
+  try {
+    if (localization) return localization.getLocales()[0]?.languageCode ?? null;
+    return new Intl.DateTimeFormat().resolvedOptions().locale.split("-")[0];
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The phone's region and 12/24-hour setting, updating when they change.
  * Picked once at startup, so the hooks called inside never change order.

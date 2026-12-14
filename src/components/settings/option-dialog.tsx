@@ -1,6 +1,7 @@
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { useWhatsAppColors } from "@/constants/whatsapp";
+import { useStrings } from "@/lib/i18n";
 
 export type Option<T extends string> = {
   value: T;
@@ -28,6 +29,7 @@ export function OptionDialog<T extends string>({
   onClose,
 }: OptionDialogProps<T>) {
   const colors = useWhatsAppColors();
+  const t = useStrings();
 
   return (
     <Modal
@@ -37,7 +39,7 @@ export function OptionDialog<T extends string>({
       onRequestClose={onClose}
     >
       <Pressable
-        accessibilityLabel="Close"
+        accessibilityLabel={t.common.close}
         style={styles.backdrop}
         onPress={onClose}
       >
@@ -101,7 +103,7 @@ export function OptionDialog<T extends string>({
           <View style={styles.actions}>
             <Pressable accessibilityRole="button" hitSlop={8} onPress={onClose}>
               <Text style={[styles.cancel, { color: colors.accent }]}>
-                Cancel
+                {t.common.cancel}
               </Text>
             </Pressable>
           </View>

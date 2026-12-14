@@ -18,9 +18,11 @@ import {
 import { useWhatsAppColors } from "@/constants/whatsapp";
 import { changePassword } from "@/lib/account";
 import { emailAuthErrorMessage, isStrongPassword } from "@/lib/email-auth";
+import { useStrings } from "@/lib/i18n";
 
 export default function ChangePasswordScreen() {
   const colors = useWhatsAppColors();
+  const t = useStrings();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -41,26 +43,26 @@ export default function ChangePasswordScreen() {
     setBusy(true);
     try {
       await changePassword(current, next);
-      Alert.alert("Password changed", "Use your new password next time.");
+      Alert.alert(t.changePassword.changed, t.changePassword.changedMessage);
       router.back();
     } catch (error) {
-      Alert.alert("Couldn't change password", emailAuthErrorMessage(error));
+      Alert.alert(t.changePassword.failed, emailAuthErrorMessage(error));
       setBusy(false);
     }
   };
 
   return (
-    <SettingsPage title="Change password" scroll={false}>
+    <SettingsPage title={t.account.changePassword} scroll={false}>
       <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <ScrollView
           contentContainerStyle={settingsStyles.form}
           keyboardShouldPersistTaps="handled"
         >
           <Text style={[styles.intro, { color: colors.subText }]}>
-            Enter your current password, then choose a new one.
+            {t.changePassword.intro}
           </Text>
           <PasswordInput
-            placeholder="Current password"
+            placeholder={t.changePassword.current}
             returnKeyType="next"
             submitBehavior="submit"
             value={current}
@@ -70,7 +72,7 @@ export default function ChangePasswordScreen() {
           <PasswordInput
             ref={nextRef}
             isNew
-            placeholder="New password"
+            placeholder={t.changePassword.new}
             returnKeyType="next"
             submitBehavior="submit"
             value={next}
@@ -81,7 +83,7 @@ export default function ChangePasswordScreen() {
           <PasswordInput
             ref={confirmRef}
             isNew
-            placeholder="Confirm new password"
+            placeholder={t.changePassword.confirm}
             returnKeyType="done"
             value={confirm}
             onChangeText={setConfirm}
@@ -89,13 +91,11 @@ export default function ChangePasswordScreen() {
           />
           {(mismatch || sameAsOld) && (
             <Text style={[styles.error, { color: colors.danger }]}>
-              {sameAsOld
-                ? "The new password must be different from the current one."
-                : "The passwords don't match."}
+              {sameAsOld ? t.changePassword.sameAsOld : t.password.mismatch}
             </Text>
           )}
           <PrimaryButton
-            title="Change password"
+            title={t.account.changePassword}
             onPress={save}
             disabled={!canSave}
             busy={busy}
