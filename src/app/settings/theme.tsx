@@ -29,6 +29,7 @@ import {
   APP_STYLES,
   buildCustomStyle,
   type CustomStyle,
+  DEFAULT_STYLE,
   FONT_SCALES,
   type FontSizeSetting,
 } from "@/constants/app-styles";
@@ -45,9 +46,8 @@ import {
   useWallpaperImage,
 } from "@/lib/chat-theme";
 import { useStrings } from "@/lib/i18n";
-import { useSettings, type ThemeSetting } from "@/lib/settings-provider";
+import { useSettings } from "@/lib/settings-provider";
 
-const MODES: ThemeSetting[] = ["system", "light", "dark"];
 const FONT_SIZES: FontSizeSetting[] = ["small", "medium", "large"];
 
 export default function ThemeSettingsScreen() {
@@ -103,7 +103,9 @@ export default function ThemeSettingsScreen() {
             customStyles: settings.customStyles.filter(
               (own) => own.id !== style.id,
             ),
-            ...(settings.chatStyle === style.id && { chatStyle: "classic" }),
+            ...(settings.chatStyle === style.id && {
+              chatStyle: DEFAULT_STYLE,
+            }),
           });
         },
       },
@@ -132,7 +134,7 @@ export default function ThemeSettingsScreen() {
 
   const resetAll = () => {
     updateSettings({
-      chatStyle: "classic",
+      chatStyle: DEFAULT_STYLE,
       fontSize: "medium",
       wallpaperColor: null,
       bubbleColor: null,
@@ -185,40 +187,6 @@ export default function ThemeSettingsScreen() {
         ))}
       </View>
 
-      <SectionTitle>{t.theme.mode}</SectionTitle>
-      {MODES.map((value) => {
-        const selected = settings.theme === value;
-        return (
-          <Pressable
-            key={value}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: selected }}
-            onPress={() => updateSettings({ theme: value })}
-            style={({ pressed }) => [
-              styles.radioRow,
-              pressed && { backgroundColor: colors.pressed },
-            ]}
-          >
-            <View
-              style={[
-                styles.radio,
-                { borderColor: selected ? colors.accent : colors.subText },
-              ]}
-            >
-              {selected && (
-                <View
-                  style={[styles.radioDot, { backgroundColor: colors.accent }]}
-                />
-              )}
-            </View>
-            <Text style={[styles.radioText, { color: colors.headerText }]}>
-              {t.themeMode[value]}
-            </Text>
-          </Pressable>
-        );
-      })}
-
-      <Divider />
       <SectionTitle>{t.theme.style}</SectionTitle>
       <ScrollView
         horizontal
@@ -434,7 +402,7 @@ export default function ThemeSettingsScreen() {
         onChange={(bubbleTextColor) => updateSettings({ bubbleTextColor })}
       />
 
-      {(hasCustom || settings.chatStyle !== "classic") && (
+      {(hasCustom || settings.chatStyle !== DEFAULT_STYLE) && (
         <>
           <Divider />
           <SettingRow
@@ -605,23 +573,6 @@ const styles = StyleSheet.create({
   secondBubble: { marginRight: 0 },
   bubbleText: { fontSize: 15 },
   bubbleMeta: { fontSize: 11 },
-  radioRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 16,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-  },
-  radio: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  radioDot: { width: 10, height: 10, borderRadius: 5 },
-  radioText: { fontSize: 16 },
   styles: { gap: 14, paddingHorizontal: 20, paddingVertical: 8 },
   styleItem: { alignItems: "center", gap: 6 },
   styleCard: {

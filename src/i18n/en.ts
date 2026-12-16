@@ -313,8 +313,7 @@ export const en = {
     fullPageSubtitle: "Full-page alerts, snooze",
     bannerSubtitle: "Banners, sound, vibration",
     theme: "Theme",
-    themeSubtitle: (mode: string, style: string) =>
-      `${mode} · ${style} · font size, wallpaper`,
+    themeSubtitle: (style: string) => `${style} · font size, wallpaper`,
     language: "Language",
     languageSystem: (name: string) => `Phone's language (${name})`,
     help: "Help & feedback",
@@ -324,25 +323,18 @@ export const en = {
 
   /** App style names (Settings → Theme), by style id. */
   styles: {
-    classic: "Classic",
+    classic: "Green",
     ocean: "Ocean",
     sunset: "Sunset",
     lavender: "Lavender",
     graphite: "Graphite",
   } as Record<string, string>,
 
-  themeMode: {
-    system: "System default",
-    light: "Light",
-    dark: "Dark",
-  },
-
   theme: {
     title: "Theme",
     photoFailed: "Couldn't use that photo",
     preview: "Preview",
     previewItems: ["Buy milk", "Call mom at 6 🎉"],
-    mode: "Mode",
     style: "Style",
     wholeApp: "Apply to the whole app",
     wholeAppOn: "Colors, icons, headers and settings use this style",
@@ -361,7 +353,7 @@ export const en = {
     bubbleColor: "Bubble color",
     textColor: "Text color",
     reset: "Reset to default",
-    resetHint: "Classic style, medium text, no photo, no custom colors",
+    resetHint: "Lavender style, medium text, no photo, no custom colors",
     styleColor: "Use the style's color",
     auto: "Auto",
     create: "Create",
@@ -370,9 +362,6 @@ export const en = {
     editStyle: "Edit style",
     editStyleHint: "Long press to edit",
     styleName: "Style name",
-    customDark: "Customize dark mode",
-    customDarkOff: "Off: dark mode uses darker shades of these colors.",
-    customDarkOn: "Pick the dark mode colors in the Dark tab above.",
     wallpaperPhoto: "Wallpaper photo (optional)",
     photoNote: "The photo is kept on this phone only.",
     accentColor: "Accent color",

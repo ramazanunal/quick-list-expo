@@ -314,8 +314,7 @@ export const de: Strings = {
     fullPageSubtitle: "Vollbild-Hinweise, Schlummern",
     bannerSubtitle: "Banner, Ton, Vibration",
     theme: "Design",
-    themeSubtitle: (mode, style) =>
-      `${mode} · ${style} · Schriftgröße, Hintergrund`,
+    themeSubtitle: (style) => `${style} · Schriftgröße, Hintergrund`,
     language: "Sprache",
     languageSystem: (name) => `Sprache des Telefons (${name})`,
     help: "Hilfe und Feedback",
@@ -323,23 +322,17 @@ export const de: Strings = {
     version: (version) => `Quick List · Version ${version}`,
   },
   styles: {
-    classic: "Klassisch",
+    classic: "Grün",
     ocean: "Ozean",
     sunset: "Sonnenuntergang",
     lavender: "Lavendel",
     graphite: "Graphit",
-  },
-  themeMode: {
-    system: "Systemstandard",
-    light: "Hell",
-    dark: "Dunkel",
   },
   theme: {
     title: "Design",
     photoFailed: "Dieses Foto konnte nicht verwendet werden",
     preview: "Vorschau",
     previewItems: ["Milch kaufen", "Mama um 18 Uhr anrufen 🎉"],
-    mode: "Modus",
     style: "Stil",
     wholeApp: "Auf die ganze App anwenden",
     wholeAppOn:
@@ -360,7 +353,7 @@ export const de: Strings = {
     textColor: "Textfarbe",
     reset: "Auf Standard zurücksetzen",
     resetHint:
-      "Klassischer Stil, mittlere Schrift, kein Foto, keine eigenen Farben",
+      "Stil Lavendel, mittlere Schrift, kein Foto, keine eigenen Farben",
     styleColor: "Farbe des Stils verwenden",
     auto: "Auto",
     create: "Erstellen",
@@ -369,9 +362,6 @@ export const de: Strings = {
     editStyle: "Stil bearbeiten",
     editStyleHint: "Gedrückt halten zum Bearbeiten",
     styleName: "Name des Stils",
-    customDark: "Dunkelmodus anpassen",
-    customDarkOff: "Aus: Der Dunkelmodus nutzt dunklere Töne dieser Farben.",
-    customDarkOn: "Wähle die Farben für den Dunkelmodus im Tab „Dunkel“.",
     wallpaperPhoto: "Hintergrundfoto (optional)",
     photoNote: "Das Foto wird nur auf diesem Telefon gespeichert.",
     accentColor: "Akzentfarbe",

@@ -1,5 +1,6 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
 import { useColorScheme } from "react-native";
 
 import { VerifyEmailProvider } from "@/components/auth/verify-email";
@@ -18,6 +19,8 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
+      {/* Dark clock and battery icons in light mode, light ones in dark mode. */}
+      <StatusBar style="auto" />
       <AuthProvider>
         <RootNavigator />
       </AuthProvider>

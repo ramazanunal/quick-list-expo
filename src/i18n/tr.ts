@@ -311,8 +311,7 @@ export const tr: Strings = {
     fullPageSubtitle: "Tam sayfa uyarılar, erteleme",
     bannerSubtitle: "Bildirim, ses, titreşim",
     theme: "Tema",
-    themeSubtitle: (mode: string, style: string) =>
-      `${mode} · ${style} · yazı boyutu, duvar kâğıdı`,
+    themeSubtitle: (style: string) => `${style} · yazı boyutu, duvar kâğıdı`,
     language: "Dil",
     languageSystem: (name: string) => `Telefonun dili (${name})`,
     help: "Yardım ve geri bildirim",
@@ -322,17 +321,11 @@ export const tr: Strings = {
   },
 
   styles: {
-    classic: "Klasik",
+    classic: "Yeşil",
     ocean: "Okyanus",
     sunset: "Gün batımı",
     lavender: "Lavanta",
     graphite: "Grafit",
-  },
-
-  themeMode: {
-    system: "Sistem varsayılanı",
-    light: "Açık",
-    dark: "Koyu",
   },
 
   theme: {
@@ -340,7 +333,6 @@ export const tr: Strings = {
     photoFailed: "Bu fotoğraf kullanılamadı",
     preview: "Önizleme",
     previewItems: ["Süt al", "Annemi 6'da ara 🎉"],
-    mode: "Mod",
     style: "Stil",
     wholeApp: "Tüm uygulamaya uygula",
     wholeAppOn: "Renkler, simgeler, başlıklar ve ayarlar bu stili kullanır",
@@ -359,7 +351,7 @@ export const tr: Strings = {
     bubbleColor: "Balon rengi",
     textColor: "Yazı rengi",
     reset: "Varsayılana sıfırla",
-    resetHint: "Klasik stil, orta yazı, fotoğraf ve özel renk yok",
+    resetHint: "Lavanta stili, orta yazı, fotoğraf ve özel renk yok",
     styleColor: "Stilin rengini kullan",
     auto: "Oto",
     create: "Oluştur",
@@ -368,10 +360,6 @@ export const tr: Strings = {
     editStyle: "Stili düzenle",
     editStyleHint: "Düzenlemek için basılı tutun",
     styleName: "Stil adı",
-    customDark: "Koyu modu özelleştir",
-    customDarkOff:
-      "Kapalı: koyu mod bu renklerin daha koyu tonlarını kullanır.",
-    customDarkOn: "Koyu mod renklerini yukarıdaki Koyu sekmesinden seçin.",
     wallpaperPhoto: "Duvar kâğıdı fotoğrafı (isteğe bağlı)",
     photoNote: "Fotoğraf yalnızca bu telefonda saklanır.",
     accentColor: "Vurgu rengi",

@@ -1,5 +1,6 @@
 import { router } from "expo-router";
 import * as Notifications from "expo-notifications";
+import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import {
   Modal,
@@ -111,6 +112,8 @@ export function ReminderAlert() {
       statusBarTranslucent
       onRequestClose={close}
     >
+      {/* White clock and battery icons: this page is always dark. */}
+      <StatusBar style="light" />
       <View style={styles.fill}>
         <View
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.accent }]}

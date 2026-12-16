@@ -305,8 +305,7 @@ export const it: Strings = {
     fullPageSubtitle: "Avvisi a schermo intero, posticipa",
     bannerSubtitle: "Banner, suono, vibrazione",
     theme: "Tema",
-    themeSubtitle: (mode, style) =>
-      `${mode} · ${style} · dimensione testo, sfondo`,
+    themeSubtitle: (style) => `${style} · dimensione testo, sfondo`,
     language: "Lingua",
     languageSystem: (name) => `Lingua del telefono (${name})`,
     help: "Aiuto e feedback",
@@ -314,23 +313,17 @@ export const it: Strings = {
     version: (version) => `Quick List · versione ${version}`,
   },
   styles: {
-    classic: "Classico",
+    classic: "Verde",
     ocean: "Oceano",
     sunset: "Tramonto",
     lavender: "Lavanda",
     graphite: "Grafite",
-  },
-  themeMode: {
-    system: "Predefinito di sistema",
-    light: "Chiaro",
-    dark: "Scuro",
   },
   theme: {
     title: "Tema",
     photoFailed: "Impossibile usare questa foto",
     preview: "Anteprima",
     previewItems: ["Comprare il latte", "Chiamare la mamma alle 18 🎉"],
-    mode: "Modalità",
     style: "Stile",
     wholeApp: "Applica a tutta l’app",
     wholeAppOn: "Colori, icone, intestazioni e impostazioni usano questo stile",
@@ -350,7 +343,7 @@ export const it: Strings = {
     textColor: "Colore del testo",
     reset: "Ripristina predefiniti",
     resetHint:
-      "Stile classico, testo medio, nessuna foto né colori personalizzati",
+      "Stile Lavanda, testo medio, nessuna foto né colori personalizzati",
     styleColor: "Usa il colore dello stile",
     auto: "Auto",
     create: "Crea",
@@ -359,11 +352,6 @@ export const it: Strings = {
     editStyle: "Modifica stile",
     editStyleHint: "Tieni premuto per modificare",
     styleName: "Nome dello stile",
-    customDark: "Personalizza modalità scura",
-    customDarkOff:
-      "Disattivato: la modalità scura usa tonalità più scure di questi colori.",
-    customDarkOn:
-      "Scegli i colori della modalità scura nella scheda Scuro qui sopra.",
     wallpaperPhoto: "Foto di sfondo (facoltativa)",
     photoNote: "La foto resta solo su questo telefono.",
     accentColor: "Colore di accento",
