@@ -262,6 +262,8 @@ export const zh: Strings = {
     sendVoice: "发送语音备忘",
     noSharing: "此设备不支持分享。",
     share: "分享",
+    download: "下载",
+    downloadFailed: "无法下载",
     openLinkFailed: "无法打开链接",
   },
   settings: {
@@ -495,6 +497,29 @@ export const zh: Strings = {
     recentLogin: "为了你的安全，请确认身份后重试。",
     userMismatch: "该帐户与你当前登录的帐户不同。",
     notAllowed: "此应用尚未启用电子邮件登录。",
+  },
+  verifyEmail: {
+    title: "验证邮箱",
+    barHint: "添加照片、语音消息和文件前需要验证。",
+    explain: (email) =>
+      `要添加照片、语音消息和文件，请先确认 ${email} 是你的邮箱。我们会向你发送一个链接。`,
+    sentTo: (email) =>
+      `我们已向 ${email} 发送链接。请打开链接，然后返回此处。如果找不到邮件，请查看垃圾邮件文件夹。`,
+    send: "发送链接",
+    opened: "我已打开链接",
+    notYet: "尚未验证。请先打开邮件中的链接。",
+    sendAgain: "重新发送",
+    sendAgainIn: (seconds) => `${seconds} 秒后可重新发送`,
+    change: "更改邮箱",
+    changeHint:
+      "我们会向新邮箱发送链接。打开链接后邮箱即会更改，届时你需要重新登录。",
+    newEmail: "新邮箱地址",
+    changeSent: (email) =>
+      `我们已向 ${email} 发送链接。请打开链接，然后用该邮箱重新登录。如果找不到邮件，请查看垃圾邮件文件夹。`,
+    verified: "邮箱已验证",
+    verifiedHint: "现在可以添加照片、语音消息和文件了。",
+    needed: "请先验证邮箱，然后再上传文件。",
+    notVerified: "未验证",
   },
   changePassword: {
     changed: "密码已更改",

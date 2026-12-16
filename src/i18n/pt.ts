@@ -284,6 +284,8 @@ export const pt: Strings = {
     sendVoice: "Enviar nota de voz",
     noSharing: "Compartilhar não está disponível neste aparelho.",
     share: "Compartilhar",
+    download: "Baixar",
+    downloadFailed: "Não foi possível baixar",
     openLinkFailed: "Não foi possível abrir o link",
   },
   settings: {
@@ -525,6 +527,30 @@ export const pt: Strings = {
     recentLogin: "Por segurança, confirme que é você e tente de novo.",
     userMismatch: "Essa conta é diferente da conta em que você está.",
     notAllowed: "Entrar com e-mail ainda não está ativado neste app.",
+  },
+  verifyEmail: {
+    title: "Confirme seu e-mail",
+    barHint: "Necessário para adicionar fotos, mensagens de voz e arquivos.",
+    explain: (email) =>
+      `Para adicionar fotos, mensagens de voz e arquivos, primeiro confirme que ${email} é o seu e-mail. Vamos enviar um link.`,
+    sentTo: (email) =>
+      `Enviamos um link para ${email}. Abra-o e depois volte aqui. Se não encontrar o e-mail, confira a pasta de spam.`,
+    send: "Enviar link",
+    opened: "Já abri o link",
+    notYet: "Ainda não confirmado. Abra primeiro o link do e-mail.",
+    sendAgain: "Enviar de novo",
+    sendAgainIn: (seconds) => `Enviar de novo em ${seconds} s`,
+    change: "Mudar e-mail",
+    changeHint:
+      "Vamos enviar um link para o novo endereço. Seu e-mail muda quando você abrir o link, e depois será preciso entrar de novo.",
+    newEmail: "Novo e-mail",
+    changeSent: (email) =>
+      `Enviamos um link para ${email}. Abra-o e depois entre de novo com esse endereço. Se não encontrar o e-mail, confira a pasta de spam.`,
+    verified: "E-mail confirmado",
+    verifiedHint:
+      "Agora você pode adicionar fotos, mensagens de voz e arquivos.",
+    needed: "Confirme seu e-mail para enviar arquivos.",
+    notVerified: "Não confirmado",
   },
   changePassword: {
     changed: "Senha alterada",

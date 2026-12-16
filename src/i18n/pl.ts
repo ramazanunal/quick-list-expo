@@ -289,6 +289,8 @@ export const pl: Strings = {
     sendVoice: "Wyślij notatkę głosową",
     noSharing: "Udostępnianie nie jest dostępne na tym urządzeniu.",
     share: "Udostępnij",
+    download: "Pobierz",
+    downloadFailed: "Nie udało się pobrać",
     openLinkFailed: "Nie udało się otworzyć linku",
   },
   settings: {
@@ -531,6 +533,29 @@ export const pl: Strings = {
     recentLogin: "Dla bezpieczeństwa potwierdź, że to Ty, i spróbuj ponownie.",
     userMismatch: "To inne konto niż to, na które jesteś zalogowany.",
     notAllowed: "Logowanie e-mailem nie jest jeszcze włączone w tej aplikacji.",
+  },
+  verifyEmail: {
+    title: "Potwierdź swój e-mail",
+    barHint: "Wymagane, aby dodawać zdjęcia, wiadomości głosowe i pliki.",
+    explain: (email) =>
+      `Aby dodawać zdjęcia, wiadomości głosowe i pliki, najpierw potwierdź, że ${email} to Twój adres. Wyślemy Ci link.`,
+    sentTo: (email) =>
+      `Wysłaliśmy link na adres ${email}. Otwórz go, a potem wróć tutaj. Jeśli nie widzisz wiadomości, sprawdź folder ze spamem.`,
+    send: "Wyślij link",
+    opened: "Link już otwarty",
+    notYet: "Jeszcze nie potwierdzono. Najpierw otwórz link z wiadomości.",
+    sendAgain: "Wyślij ponownie",
+    sendAgainIn: (seconds) => `Wyślij ponownie za ${seconds} s`,
+    change: "Zmień e-mail",
+    changeHint:
+      "Wyślemy link na nowy adres. E-mail zmieni się po jego otwarciu, a potem trzeba będzie zalogować się ponownie.",
+    newEmail: "Nowy adres e-mail",
+    changeSent: (email) =>
+      `Wysłaliśmy link na adres ${email}. Otwórz go, a potem zaloguj się ponownie tym adresem. Jeśli nie widzisz wiadomości, sprawdź folder ze spamem.`,
+    verified: "E-mail potwierdzony",
+    verifiedHint: "Możesz teraz dodawać zdjęcia, wiadomości głosowe i pliki.",
+    needed: "Potwierdź e-mail, aby przesyłać pliki.",
+    notVerified: "Niepotwierdzony",
   },
   changePassword: {
     changed: "Hasło zmienione",

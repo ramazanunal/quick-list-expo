@@ -15,6 +15,7 @@ import { auth } from "@/lib/firebase-auth";
 export type Profile = {
   displayName: string | null;
   email: string | null;
+  emailVerified: boolean;
   photoURL: string | null;
   /** Sign-in methods, e.g. "password" and "google.com". */
   providers: string[];
@@ -44,6 +45,7 @@ function toProfile(user: User | null): Profile | null {
   return {
     displayName: user.displayName,
     email: user.email,
+    emailVerified: user.emailVerified,
     photoURL: user.photoURL,
     providers: user.providerData.map((p) => p.providerId),
   };

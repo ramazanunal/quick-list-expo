@@ -267,6 +267,8 @@ export const ko: Strings = {
     sendVoice: "음성 메모 보내기",
     noSharing: "이 기기에서는 공유할 수 없습니다.",
     share: "공유",
+    download: "다운로드",
+    downloadFailed: "다운로드하지 못했습니다",
     openLinkFailed: "링크를 열 수 없습니다",
   },
   settings: {
@@ -502,6 +504,29 @@ export const ko: Strings = {
     recentLogin: "보안을 위해 본인 확인 후 다시 시도하세요.",
     userMismatch: "현재 로그인한 계정과 다른 계정입니다.",
     notAllowed: "이 앱에서는 아직 이메일 로그인이 활성화되지 않았습니다.",
+  },
+  verifyEmail: {
+    title: "이메일 인증",
+    barHint: "사진, 음성 메시지, 파일을 추가하려면 필요합니다.",
+    explain: (email) =>
+      `사진, 음성 메시지, 파일을 추가하려면 먼저 ${email} 주소가 본인의 이메일인지 인증해 주세요. 링크를 보내 드립니다.`,
+    sentTo: (email) =>
+      `${email} 주소로 링크를 보냈습니다. 링크를 연 다음 여기로 돌아오세요. 이메일이 보이지 않으면 스팸함을 확인하세요.`,
+    send: "링크 보내기",
+    opened: "링크를 열었어요",
+    notYet: "아직 인증되지 않았습니다. 먼저 이메일의 링크를 여세요.",
+    sendAgain: "다시 보내기",
+    sendAgainIn: (seconds) => `${seconds}초 후 다시 보내기`,
+    change: "이메일 변경",
+    changeHint:
+      "새 주소로 링크를 보내 드립니다. 링크를 열면 이메일이 변경되며, 다시 로그인해야 합니다.",
+    newEmail: "새 이메일 주소",
+    changeSent: (email) =>
+      `${email} 주소로 링크를 보냈습니다. 링크를 연 다음 그 주소로 다시 로그인하세요. 이메일이 보이지 않으면 스팸함을 확인하세요.`,
+    verified: "이메일 인증 완료",
+    verifiedHint: "이제 사진, 음성 메시지, 파일을 추가할 수 있습니다.",
+    needed: "파일을 업로드하려면 이메일을 인증하세요.",
+    notVerified: "인증되지 않음",
   },
   changePassword: {
     changed: "비밀번호가 변경되었습니다",

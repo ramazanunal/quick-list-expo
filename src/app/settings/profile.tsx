@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   StyleSheet,
   View,
@@ -20,6 +19,7 @@ import {
 import { TextInputDialog } from "@/components/settings/text-input-dialog";
 import { Icon } from "@/components/ui/icon";
 import { useWhatsAppColors } from "@/constants/whatsapp";
+import { Alert } from "@/lib/alert";
 import { updateDisplayName } from "@/lib/account";
 import { useAuth } from "@/lib/auth-provider";
 import { useStrings } from "@/lib/i18n";

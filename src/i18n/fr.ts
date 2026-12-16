@@ -281,6 +281,8 @@ export const fr: Strings = {
     sendVoice: "Envoyer la note vocale",
     noSharing: "Le partage n’est pas disponible sur cet appareil.",
     share: "Partager",
+    download: "Télécharger",
+    downloadFailed: "Échec du téléchargement",
     openLinkFailed: "Impossible d’ouvrir le lien",
   },
   settings: {
@@ -527,6 +529,30 @@ export const fr: Strings = {
       "Ce compte est différent de celui avec lequel vous êtes connecté.",
     notAllowed:
       "La connexion par e-mail n’est pas encore activée pour cette app.",
+  },
+  verifyEmail: {
+    title: "Vérifiez votre e-mail",
+    barHint: "Nécessaire pour ajouter des photos, messages vocaux et fichiers.",
+    explain: (email) =>
+      `Pour ajouter des photos, messages vocaux et fichiers, confirmez d'abord que ${email} est votre adresse e-mail. Nous vous enverrons un lien.`,
+    sentTo: (email) =>
+      `Nous avons envoyé un lien à ${email}. Ouvrez-le, puis revenez ici. Si vous ne trouvez pas l'e-mail, regardez dans vos spams.`,
+    send: "Envoyer le lien",
+    opened: "J'ai ouvert le lien",
+    notYet: "Pas encore vérifié. Ouvrez d'abord le lien reçu par e-mail.",
+    sendAgain: "Renvoyer",
+    sendAgainIn: (seconds) => `Renvoyer dans ${seconds} s`,
+    change: "Changer d'e-mail",
+    changeHint:
+      "Nous enverrons un lien à la nouvelle adresse. Votre e-mail changera quand vous l'ouvrirez, et vous devrez vous reconnecter.",
+    newEmail: "Nouvelle adresse e-mail",
+    changeSent: (email) =>
+      `Nous avons envoyé un lien à ${email}. Ouvrez-le, puis reconnectez-vous avec cette adresse. Si vous ne trouvez pas l'e-mail, regardez dans vos spams.`,
+    verified: "E-mail vérifié",
+    verifiedHint:
+      "Vous pouvez maintenant ajouter des photos, messages vocaux et fichiers.",
+    needed: "Vérifiez votre e-mail pour envoyer des fichiers.",
+    notVerified: "Non vérifié",
   },
   changePassword: {
     changed: "Mot de passe modifié",

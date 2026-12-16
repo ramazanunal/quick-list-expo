@@ -278,6 +278,8 @@ export const es: Strings = {
     sendVoice: "Enviar nota de voz",
     noSharing: "No se puede compartir en este dispositivo.",
     share: "Compartir",
+    download: "Descargar",
+    downloadFailed: "No se pudo descargar",
     openLinkFailed: "No se pudo abrir el enlace",
   },
   settings: {
@@ -524,6 +526,29 @@ export const es: Strings = {
       "Por tu seguridad, confirma que eres tú y vuelve a intentarlo.",
     userMismatch: "Esa cuenta es distinta de la que tienes abierta.",
     notAllowed: "El inicio de sesión con correo aún no está activado.",
+  },
+  verifyEmail: {
+    title: "Verifica tu correo",
+    barHint: "Necesario para añadir fotos, mensajes de voz y archivos.",
+    explain: (email) =>
+      `Para añadir fotos, mensajes de voz y archivos, primero confirma que ${email} es tu correo. Te enviaremos un enlace.`,
+    sentTo: (email) =>
+      `Hemos enviado un enlace a ${email}. Ábrelo y vuelve aquí. Si no encuentras el correo, mira en la carpeta de spam.`,
+    send: "Enviar enlace",
+    opened: "Ya abrí el enlace",
+    notYet: "Aún no está verificado. Abre primero el enlace del correo.",
+    sendAgain: "Enviar de nuevo",
+    sendAgainIn: (seconds) => `Enviar de nuevo en ${seconds} s`,
+    change: "Cambiar correo",
+    changeHint:
+      "Enviaremos un enlace a la nueva dirección. Tu correo cambiará cuando lo abras y tendrás que iniciar sesión de nuevo.",
+    newEmail: "Nuevo correo electrónico",
+    changeSent: (email) =>
+      `Hemos enviado un enlace a ${email}. Ábrelo y vuelve a iniciar sesión con esa dirección. Si no encuentras el correo, mira en la carpeta de spam.`,
+    verified: "Correo verificado",
+    verifiedHint: "Ya puedes añadir fotos, mensajes de voz y archivos.",
+    needed: "Verifica tu correo para subir archivos.",
+    notVerified: "Sin verificar",
   },
   changePassword: {
     changed: "Contraseña cambiada",

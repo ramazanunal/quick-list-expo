@@ -2,7 +2,6 @@ import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
@@ -12,6 +11,7 @@ import {
   View,
 } from "react-native";
 
+import { useVerifyEmail } from "@/components/auth/verify-email";
 import {
   Footnote,
   PrimaryButton,
@@ -22,6 +22,7 @@ import {
 import { ThemedSwitch } from "@/components/ui/themed-switch";
 import { Icon } from "@/components/ui/icon";
 import { useWhatsAppColors } from "@/constants/whatsapp";
+import { Alert } from "@/lib/alert";
 import {
   deviceInfoText,
   FEEDBACK_KINDS,
@@ -44,6 +45,7 @@ export default function FeedbackScreen() {
   const [message, setMessage] = useState("");
   const [includeInfo, setIncludeInfo] = useState(true);
   const [busy, setBusy] = useState(false);
+  const { requireVerified } = useVerifyEmail();
   const [screenshots, setScreenshots] = useState<PickedFile[]>([]);
 
   const canSend = message.trim().length > 0;
@@ -51,6 +53,7 @@ export default function FeedbackScreen() {
   const withScreenshots = kind === "problem";
 
   const addScreenshots = async () => {
+    if (!requireVerified()) return;
     try {
       const picked = await pickPhotos(MAX_SCREENSHOTS - screenshots.length);
       setScreenshots((current) =>

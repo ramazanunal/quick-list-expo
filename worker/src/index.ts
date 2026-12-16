@@ -2,7 +2,7 @@
  * Quick List file storage: attachments live in an R2 bucket; this Worker
  * checks Firebase sign-in tokens and keeps each user inside their own folder.
  *
- *   PUT    /upload?listId=…&name=…   (signed in)  store a file → { key, url, size }
+ *   PUT    /upload?listId=…&name=…   (verified email)  store a file → { key, url, size }
  *   GET    /files/<key>              (anyone with the link) download, supports Range
  *   DELETE /files/<key>              (signed in, own files) delete one file
  *   DELETE /me/files                 (signed in) delete all of the user's files
@@ -10,7 +10,7 @@
  * Keys look like users/<uid>/lists/<listId>/<random uuid>-<file name>. The
  * random part makes download links unguessable, like Firebase download URLs.
  */
-import { createRemoteJWKSet, jwtVerify } from "jose";
+import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
 
 export interface Env {
   BUCKET: R2Bucket;
@@ -95,6 +95,14 @@ async function route(request: Request, env: Env): Promise<Response> {
 
 /** Verifies the Firebase ID token and returns the user's uid. */
 async function requireUser(request: Request, env: Env): Promise<string> {
+  return (await requireToken(request, env)).sub;
+}
+
+/** Verifies the Firebase ID token and returns what it says about the user. */
+async function requireToken(
+  request: Request,
+  env: Env,
+): Promise<JWTPayload & { sub: string }> {
   const header = request.headers.get("Authorization") ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
   if (!token) throw new HttpError(401, "Sign in required");
@@ -104,14 +112,19 @@ async function requireUser(request: Request, env: Env): Promise<string> {
       audience: env.FIREBASE_PROJECT_ID,
     });
     if (!payload.sub) throw new Error("Token has no user");
-    return payload.sub;
+    return { ...payload, sub: payload.sub };
   } catch {
     throw new HttpError(401, "Sign-in expired. Please try again.");
   }
 }
 
 async function upload(request: Request, env: Env, url: URL) {
-  const uid = await requireUser(request, env);
+  const token = await requireToken(request, env);
+  // Keeps made-up accounts from filling the storage.
+  if (token.email_verified !== true) {
+    throw new HttpError(403, "Verify your email to upload files.");
+  }
+  const uid = token.sub;
   const listId = url.searchParams.get("listId") ?? "";
   const name = url.searchParams.get("name") ?? "file";
   if (!/^[\w-]{1,128}$/.test(listId)) throw new HttpError(400, "Bad list id");

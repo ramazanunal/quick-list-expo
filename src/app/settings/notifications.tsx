@@ -202,28 +202,33 @@ export default function NotificationSettingsScreen() {
         })}
       </View>
 
-      <Divider />
-      <SectionTitle>{t.notificationSettings.phoneSettings}</SectionTitle>
-      {exactOff && (
-        <SettingRow
-          icon="clock"
-          title={t.notificationSettings.onTime}
-          subtitle={t.notificationSettings.onTimeSubtitle}
-          onPress={() =>
-            requestExactAlarms()
-              .then((granted) => setExactOff(!granted))
-              .catch(() => {})
-          }
-        />
-      )}
-      <SettingRow
-        icon="settings"
-        title={t.notificationSettings.openSettings}
-        subtitle={t.notificationSettings.openSettingsSubtitle}
-        onPress={() => Linking.openSettings().catch(() => {})}
-      />
-      {Platform.OS === "ios" && (
-        <Footnote>{t.notificationSettings.iosVibration}</Footnote>
+      {/* A browser has no phone settings to open. */}
+      {Platform.OS !== "web" && (
+        <>
+          <Divider />
+          <SectionTitle>{t.notificationSettings.phoneSettings}</SectionTitle>
+          {exactOff && (
+            <SettingRow
+              icon="clock"
+              title={t.notificationSettings.onTime}
+              subtitle={t.notificationSettings.onTimeSubtitle}
+              onPress={() =>
+                requestExactAlarms()
+                  .then((granted) => setExactOff(!granted))
+                  .catch(() => {})
+              }
+            />
+          )}
+          <SettingRow
+            icon="settings"
+            title={t.notificationSettings.openSettings}
+            subtitle={t.notificationSettings.openSettingsSubtitle}
+            onPress={() => Linking.openSettings().catch(() => {})}
+          />
+          {Platform.OS === "ios" && (
+            <Footnote>{t.notificationSettings.iosVibration}</Footnote>
+          )}
+        </>
       )}
     </SettingsPage>
   );

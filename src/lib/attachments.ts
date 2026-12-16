@@ -2,6 +2,7 @@ import * as DocumentPicker from "expo-document-picker";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import type { Attachment, AttachmentKind } from "@/data/todo-lists";
+import { verifiedIdToken } from "@/lib/email-verification";
 import { auth } from "@/lib/firebase-auth";
 import { getStrings } from "@/lib/i18n";
 
@@ -162,12 +163,23 @@ function errorMessage(body: string, fallback: string) {
   }
 }
 
+/** Thrown when uploading before the user's email is verified. */
+export class EmailNotVerifiedError extends Error {
+  constructor() {
+    super(getStrings().verifyEmail.needed);
+  }
+}
+
 /** Uploads a picked file and returns what to store on the item. */
 export async function uploadAttachment(
   listId: string,
   file: PickedFile,
   onProgress: (fraction: number) => void,
 ): Promise<Attachment> {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Not signed in");
+  if (!user.emailVerified) throw new EmailNotVerifiedError();
+
   const blob = await (await fetch(file.uri)).blob();
   if (blob.size > MAX_UPLOAD_BYTES) {
     throw new Error(getStrings().list.tooLarge(file.name));
@@ -175,7 +187,7 @@ export async function uploadAttachment(
 
   const query = `listId=${encodeURIComponent(listId)}&name=${encodeURIComponent(file.name)}`;
   const url = filesUrl(`/upload?${query}`);
-  const authorization = await authHeader();
+  const authorization = `Bearer ${await verifiedIdToken(user)}`;
 
   let result: { key: string; url: string; size: number };
   try {
@@ -191,6 +203,8 @@ export async function uploadAttachment(
       xhr.onload = () => {
         if (xhr.status >= 200 && xhr.status < 300) {
           resolve(JSON.parse(xhr.responseText));
+        } else if (xhr.status === 403) {
+          reject(new EmailNotVerifiedError());
         } else {
           reject(new Error(errorMessage(xhr.responseText, "Upload failed")));
         }

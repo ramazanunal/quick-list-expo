@@ -1,7 +1,6 @@
 import { router } from "expo-router";
 import { useRef, useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
@@ -16,6 +15,7 @@ import {
   settingsStyles,
 } from "@/components/settings/settings-ui";
 import { useWhatsAppColors } from "@/constants/whatsapp";
+import { Alert } from "@/lib/alert";
 import { changePassword } from "@/lib/account";
 import { emailAuthErrorMessage, isStrongPassword } from "@/lib/email-auth";
 import { useStrings } from "@/lib/i18n";

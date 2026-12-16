@@ -6,6 +6,10 @@ import { Share } from "react-native";
 import type { Attachment } from "@/data/todo-lists";
 import { getStrings } from "@/lib/i18n";
 
+/** The web downloads files instead of sharing them (share.web.ts). */
+export const downloadsFiles = false;
+export const canShareText = true;
+
 /** Opens the phone's share sheet with plain text. */
 export async function shareText(text: string) {
   await Share.share({ message: text });

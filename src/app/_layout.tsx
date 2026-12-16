@@ -2,7 +2,9 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useColorScheme } from "react-native";
 
+import { VerifyEmailProvider } from "@/components/auth/verify-email";
 import { ReminderAlert } from "@/components/reminder-alert";
+import { AlertHost } from "@/components/ui/alert-host";
 import { AppFrame } from "@/components/web/app-frame";
 import { ListsProvider } from "@/data/lists-store";
 import { AuthProvider, useAuth } from "@/lib/auth-provider";
@@ -33,21 +35,24 @@ function RootNavigator() {
     // Keyed by user so each account starts with fresh data.
     <SettingsProvider key={user?.uid ?? "signed-out"}>
       <ListsProvider>
-        <AppFrame signedIn={!!user}>
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Protected guard={!!user}>
-              <Stack.Screen name="index" />
-              <Stack.Screen name="lists/[id]/index" />
-              <Stack.Screen name="lists/[id]/media" />
-              <Stack.Screen name="calendar" />
-              <Stack.Screen name="settings" />
-            </Stack.Protected>
-            <Stack.Protected guard={!user}>
-              <Stack.Screen name="sign-in" />
-            </Stack.Protected>
-          </Stack>
-        </AppFrame>
-        {user && <ReminderAlert />}
+        <VerifyEmailProvider>
+          <AppFrame signedIn={!!user}>
+            <Stack screenOptions={{ headerShown: false }}>
+              <Stack.Protected guard={!!user}>
+                <Stack.Screen name="index" />
+                <Stack.Screen name="lists/[id]/index" />
+                <Stack.Screen name="lists/[id]/media" />
+                <Stack.Screen name="calendar" />
+                <Stack.Screen name="settings" />
+              </Stack.Protected>
+              <Stack.Protected guard={!user}>
+                <Stack.Screen name="sign-in" />
+              </Stack.Protected>
+            </Stack>
+          </AppFrame>
+          {user && <ReminderAlert />}
+          <AlertHost />
+        </VerifyEmailProvider>
       </ListsProvider>
     </SettingsProvider>
   );

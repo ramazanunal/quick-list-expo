@@ -269,6 +269,8 @@ export const id: Strings = {
     sendVoice: "Kirim catatan suara",
     noSharing: "Berbagi tidak tersedia di perangkat ini.",
     share: "Bagikan",
+    download: "Unduh",
+    downloadFailed: "Gagal mengunduh",
     openLinkFailed: "Tidak dapat membuka tautan",
   },
   settings: {
@@ -511,6 +513,29 @@ export const id: Strings = {
     recentLogin: "Demi keamanan, konfirmasi bahwa ini Anda lalu coba lagi.",
     userMismatch: "Itu akun yang berbeda dari akun yang sedang Anda gunakan.",
     notAllowed: "Masuk dengan email belum diaktifkan untuk aplikasi ini.",
+  },
+  verifyEmail: {
+    title: "Verifikasi email Anda",
+    barHint: "Diperlukan untuk menambahkan foto, pesan suara, dan file.",
+    explain: (email) =>
+      `Untuk menambahkan foto, pesan suara, dan file, konfirmasi dulu bahwa ${email} adalah email Anda. Kami akan mengirimkan tautan.`,
+    sentTo: (email) =>
+      `Kami mengirim tautan ke ${email}. Buka tautannya, lalu kembali ke sini. Jika emailnya tidak ada, periksa folder spam.`,
+    send: "Kirim tautan",
+    opened: "Saya sudah membuka tautan",
+    notYet: "Belum terverifikasi. Buka dulu tautan di email.",
+    sendAgain: "Kirim lagi",
+    sendAgainIn: (seconds) => `Kirim lagi dalam ${seconds} dtk`,
+    change: "Ubah email",
+    changeHint:
+      "Kami akan mengirim tautan ke alamat baru. Email Anda berubah saat tautan dibuka, lalu Anda perlu masuk lagi.",
+    newEmail: "Alamat email baru",
+    changeSent: (email) =>
+      `Kami mengirim tautan ke ${email}. Buka tautannya, lalu masuk lagi dengan alamat itu. Jika emailnya tidak ada, periksa folder spam.`,
+    verified: "Email terverifikasi",
+    verifiedHint: "Sekarang Anda bisa menambahkan foto, pesan suara, dan file.",
+    needed: "Verifikasi email Anda untuk mengunggah file.",
+    notVerified: "Belum terverifikasi",
   },
   changePassword: {
     changed: "Sandi diubah",

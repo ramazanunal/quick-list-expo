@@ -290,6 +290,8 @@ export const de: Strings = {
     sendVoice: "Sprachnotiz senden",
     noSharing: "Teilen ist auf diesem Gerät nicht verfügbar.",
     share: "Teilen",
+    download: "Herunterladen",
+    downloadFailed: "Herunterladen fehlgeschlagen",
     openLinkFailed: "Link konnte nicht geöffnet werden",
   },
   settings: {
@@ -538,6 +540,30 @@ export const de: Strings = {
       "Das ist ein anderes Konto als das, mit dem du angemeldet bist.",
     notAllowed:
       "Die Anmeldung per E-Mail ist für diese App noch nicht aktiviert.",
+  },
+  verifyEmail: {
+    title: "E-Mail bestätigen",
+    barHint: "Nötig für Fotos, Sprachnachrichten und Dateien.",
+    explain: (email) =>
+      `Um Fotos, Sprachnachrichten und Dateien hinzuzufügen, bestätige zuerst, dass ${email} deine E-Mail-Adresse ist. Wir senden dir einen Link.`,
+    sentTo: (email) =>
+      `Wir haben einen Link an ${email} gesendet. Öffne ihn und komm dann hierher zurück. Falls du die E-Mail nicht findest, sieh im Spam-Ordner nach.`,
+    send: "Link senden",
+    opened: "Ich habe den Link geöffnet",
+    notYet: "Noch nicht bestätigt. Öffne zuerst den Link in der E-Mail.",
+    sendAgain: "Erneut senden",
+    sendAgainIn: (seconds) => `Erneut senden in ${seconds} s`,
+    change: "E-Mail ändern",
+    changeHint:
+      "Wir senden einen Link an die neue Adresse. Deine E-Mail ändert sich, sobald du ihn öffnest. Danach musst du dich neu anmelden.",
+    newEmail: "Neue E-Mail-Adresse",
+    changeSent: (email) =>
+      `Wir haben einen Link an ${email} gesendet. Öffne ihn und melde dich dann mit dieser Adresse neu an. Falls du die E-Mail nicht findest, sieh im Spam-Ordner nach.`,
+    verified: "E-Mail bestätigt",
+    verifiedHint:
+      "Du kannst jetzt Fotos, Sprachnachrichten und Dateien hinzufügen.",
+    needed: "Bestätige deine E-Mail, um Dateien hochzuladen.",
+    notVerified: "Nicht bestätigt",
   },
   changePassword: {
     changed: "Passwort geändert",

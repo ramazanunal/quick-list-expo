@@ -1,7 +1,6 @@
 import { Image } from "expo-image";
 import { useState } from "react";
 import {
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -33,6 +32,7 @@ import {
   FONT_SCALES,
   type FontSizeSetting,
 } from "@/constants/app-styles";
+import { Alert } from "@/lib/alert";
 import {
   BUBBLE_SWATCHES,
   pickWallpaperImage,

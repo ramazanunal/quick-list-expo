@@ -27,7 +27,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Alert } from "react-native";
 
 import {
   initialGroups,
@@ -41,12 +40,14 @@ import {
   removeCache,
   writeCache,
 } from "@/data/local-cache";
+import { Alert } from "@/lib/alert";
 import { useAuth } from "@/lib/auth-provider";
 import { db } from "@/lib/firebase";
 import { auth } from "@/lib/firebase-auth";
 import {
   attachmentPreview,
   deleteAttachmentFile,
+  EmailNotVerifiedError,
   uploadAttachment,
   type PickedFile,
 } from "@/lib/attachments";
@@ -852,7 +853,8 @@ export function ListsProvider({ children }: { children: ReactNode }) {
         console.warn("Upload failed", error);
         patch({
           error:
-            error instanceof Error && error.message.includes("100 MB")
+            error instanceof EmailNotVerifiedError ||
+            (error instanceof Error && error.message.includes("100 MB"))
               ? error.message
               : getStrings().list.uploadFailed,
         });

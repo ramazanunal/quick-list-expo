@@ -285,6 +285,8 @@ export const it: Strings = {
     sendVoice: "Invia nota vocale",
     noSharing: "La condivisione non è disponibile su questo dispositivo.",
     share: "Condividi",
+    download: "Scarica",
+    downloadFailed: "Impossibile scaricare",
     openLinkFailed: "Impossibile aprire il link",
   },
   settings: {
@@ -531,6 +533,29 @@ export const it: Strings = {
     userMismatch:
       "È un account diverso da quello con cui hai effettuato l’accesso.",
     notAllowed: "L’accesso con email non è ancora attivo per questa app.",
+  },
+  verifyEmail: {
+    title: "Verifica la tua email",
+    barHint: "Necessario per aggiungere foto, messaggi vocali e file.",
+    explain: (email) =>
+      `Per aggiungere foto, messaggi vocali e file, conferma prima che ${email} è la tua email. Ti invieremo un link.`,
+    sentTo: (email) =>
+      `Abbiamo inviato un link a ${email}. Aprilo, poi torna qui. Se non trovi l'email, controlla nello spam.`,
+    send: "Invia link",
+    opened: "Ho aperto il link",
+    notYet: "Non ancora verificata. Apri prima il link nell'email.",
+    sendAgain: "Invia di nuovo",
+    sendAgainIn: (seconds) => `Invia di nuovo tra ${seconds} s`,
+    change: "Cambia email",
+    changeHint:
+      "Invieremo un link al nuovo indirizzo. La tua email cambierà quando lo aprirai, poi dovrai accedere di nuovo.",
+    newEmail: "Nuovo indirizzo email",
+    changeSent: (email) =>
+      `Abbiamo inviato un link a ${email}. Aprilo, poi accedi di nuovo con questo indirizzo. Se non trovi l'email, controlla nello spam.`,
+    verified: "Email verificata",
+    verifiedHint: "Ora puoi aggiungere foto, messaggi vocali e file.",
+    needed: "Verifica la tua email per caricare file.",
+    notVerified: "Non verificata",
   },
   changePassword: {
     changed: "Password cambiata",

@@ -290,6 +290,8 @@ export const tr: Strings = {
     sendVoice: "Sesli notu gönder",
     noSharing: "Bu cihazda paylaşım kullanılamıyor.",
     share: "Paylaş",
+    download: "İndir",
+    downloadFailed: "İndirilemedi",
     openLinkFailed: "Bağlantı açılamadı",
   },
 
@@ -545,6 +547,29 @@ export const tr: Strings = {
     notAllowed: "E-postayla giriş bu uygulamada henüz etkin değil.",
   },
 
+  verifyEmail: {
+    title: "E-postanı doğrula",
+    barHint: "Fotoğraf, sesli mesaj ve dosya eklemek için gerekli.",
+    explain: (email) =>
+      `Fotoğraf, sesli mesaj ve dosya eklemek için önce ${email} adresinin sana ait olduğunu doğrula. Sana bir bağlantı göndereceğiz.`,
+    sentTo: (email) =>
+      `${email} adresine bir bağlantı gönderdik. Bağlantıyı aç, sonra buraya dön. E-postayı bulamıyorsan spam klasörüne bak.`,
+    send: "Bağlantı gönder",
+    opened: "Bağlantıyı açtım",
+    notYet: "Henüz doğrulanmadı. Önce e-postadaki bağlantıyı aç.",
+    sendAgain: "Tekrar gönder",
+    sendAgainIn: (seconds) => `${seconds} sn sonra tekrar gönder`,
+    change: "E-postayı değiştir",
+    changeHint:
+      "Yeni adrese bir bağlantı göndereceğiz. Bağlantıyı açtığında e-postan değişir ve yeniden giriş yapman gerekir.",
+    newEmail: "Yeni e-posta adresi",
+    changeSent: (email) =>
+      `${email} adresine bir bağlantı gönderdik. Bağlantıyı aç, sonra bu adresle yeniden giriş yap. E-postayı bulamıyorsan spam klasörüne bak.`,
+    verified: "E-posta doğrulandı",
+    verifiedHint: "Artık fotoğraf, sesli mesaj ve dosya ekleyebilirsin.",
+    needed: "Dosya yüklemek için e-postanı doğrula.",
+    notVerified: "Doğrulanmadı",
+  },
   changePassword: {
     changed: "Şifre değiştirildi",
     changedMessage: "Bir dahaki sefere yeni şifrenizi kullanın.",

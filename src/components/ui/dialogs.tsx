@@ -5,6 +5,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type AlertButton,
 } from "react-native";
 
 import { Icon, type IconName } from "@/components/ui/icon";
@@ -149,6 +150,45 @@ export function ConfirmDialog({
             onConfirm();
           }}
         />
+      </View>
+    </DialogFrame>
+  );
+}
+
+/** A message with its own buttons, for alerts on the web (alert-host). */
+export function AlertDialog({
+  title,
+  message,
+  buttons,
+  onClose,
+}: {
+  title: string;
+  message?: string;
+  buttons: AlertButton[];
+  onClose: () => void;
+}) {
+  const colors = useWhatsAppColors();
+  const t = useStrings();
+  return (
+    <DialogFrame visible onClose={onClose} label={title}>
+      <Text style={[styles.title, { color: colors.headerText }]}>{title}</Text>
+      {message ? (
+        <Text style={[styles.message, { color: colors.subText }]}>
+          {message}
+        </Text>
+      ) : null}
+      <View style={styles.actions}>
+        {buttons.map((button, index) => (
+          <TextButton
+            key={index}
+            label={button.text ?? t.common.ok}
+            danger={button.style === "destructive"}
+            onPress={() => {
+              onClose();
+              button.onPress?.();
+            }}
+          />
+        ))}
       </View>
     </DialogFrame>
   );

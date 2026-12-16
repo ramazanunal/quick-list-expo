@@ -16,6 +16,7 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 
+import { VerifyEmailBar } from "@/components/auth/verify-email";
 import { GroupEditor } from "@/components/list-hub/group-editor";
 import { ListCategoryTabs } from "@/components/list-hub/list-category-tabs";
 import { ListCreator } from "@/components/list-hub/list-creator";
@@ -217,6 +218,8 @@ export function ListHub({ activeListId }: { activeListId?: string }) {
             </View>
           </View>
         )}
+
+        {!selecting && <VerifyEmailBar />}
 
         <FlatList
           data={filteredLists}

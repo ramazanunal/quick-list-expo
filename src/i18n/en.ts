@@ -291,6 +291,8 @@ export const en = {
     sendVoice: "Send voice note",
     noSharing: "Sharing isn't available on this device.",
     share: "Share",
+    download: "Download",
+    downloadFailed: "Couldn't download",
     openLinkFailed: "Couldn't open link",
   },
 
@@ -544,6 +546,29 @@ export const en = {
     notAllowed: "Email sign-in isn't enabled for this app yet.",
   },
 
+  verifyEmail: {
+    title: "Verify your email",
+    barHint: "Needed to add photos, voice messages and files.",
+    explain: (email: string) =>
+      `To add photos, voice messages and files, first confirm that ${email} is your email. We'll send you a link.`,
+    sentTo: (email: string) =>
+      `We sent a link to ${email}. Open it, then come back here. If you can't find the email, check your spam folder.`,
+    send: "Send link",
+    opened: "I've opened the link",
+    notYet: "Not verified yet. Open the link in the email first.",
+    sendAgain: "Send again",
+    sendAgainIn: (seconds: number) => `Send again in ${seconds} s`,
+    change: "Change email",
+    changeHint:
+      "We'll send a link to the new address. Your email changes when you open it, and you'll then need to sign in again.",
+    newEmail: "New email address",
+    changeSent: (email: string) =>
+      `We sent a link to ${email}. Open it, then sign in again with that address. If you can't find the email, check your spam folder.`,
+    verified: "Email verified",
+    verifiedHint: "You can now add photos, voice messages and files.",
+    needed: "Verify your email to upload files.",
+    notVerified: "Not verified",
+  },
   changePassword: {
     changed: "Password changed",
     changedMessage: "Use your new password next time.",

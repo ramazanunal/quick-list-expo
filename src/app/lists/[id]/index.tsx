@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   type TextInputInstance,
   type ViewInstance,
   BackHandler,
@@ -18,6 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 
+import { useVerifyEmail } from "@/components/auth/verify-email";
 import {
   AttachSheet,
   type AttachAnchor,
@@ -44,6 +44,7 @@ import {
   type Upload,
 } from "@/data/lists-store";
 import type { Attachment, ListEntry } from "@/data/todo-lists";
+import { Alert } from "@/lib/alert";
 import {
   pickDocuments,
   pickFromCamera,
@@ -55,7 +56,13 @@ import { useChatColors } from "@/lib/chat-theme";
 import { addToPhoneCalendar } from "@/lib/reminders";
 import { offsetSentence } from "@/lib/reminder-offsets";
 import { nextOccurrence, repeatLabel } from "@/lib/repeat";
-import { copyText, shareAttachment, shareText } from "@/lib/share";
+import {
+  canShareText,
+  copyText,
+  downloadsFiles,
+  shareAttachment,
+  shareText,
+} from "@/lib/share";
 import {
   startOfDay,
   useDateFormatter,
@@ -132,6 +139,8 @@ export default function ListPage() {
     paged: !searching,
   });
   const { uploads, retry, dismiss } = useUploads(id);
+  // Files can only be uploaded with a verified email.
+  const { requireVerified } = useVerifyEmail();
   const [attachOpen, setAttachOpen] = useState(false);
   // Where the attach button is on screen, so the wide web menu opens by it.
   const attachButton = useRef<ViewInstance>(null);
@@ -205,7 +214,10 @@ export default function ListPage() {
     selectedItems.length > 0 &&
     selectedItems.every((item) => !item.attachment && item.text);
   const canShare =
-    textOnly || (selectedItems.length === 1 && !!selectedItems[0].attachment);
+    (textOnly && canShareText) ||
+    (selectedItems.length === 1 && !!selectedItems[0].attachment);
+  // On the web a file is downloaded rather than shared.
+  const downloading = downloadsFiles && !!selectedItems[0]?.attachment;
   const [sharing, setSharing] = useState(false);
   // Photos and videos, in order, to swipe through in the viewer.
   const media = useMemo(
@@ -319,7 +331,9 @@ export default function ListPage() {
     setSharing(true);
     share
       .then(clearSelection)
-      .catch(showError(t.list.shareFailed))
+      .catch(
+        showError(downloading ? t.media.downloadFailed : t.list.shareFailed),
+      )
       .finally(() => setSharing(false));
   };
 
@@ -328,6 +342,7 @@ export default function ListPage() {
       setEventOpen(true);
       return;
     }
+    if (!requireVerified()) return;
     const pick =
       choice === "camera"
         ? pickFromCamera()
@@ -406,7 +421,9 @@ export default function ListPage() {
             {canShare && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={t.media.share}
+                accessibilityLabel={
+                  downloading ? t.media.download : t.media.share
+                }
                 accessibilityState={{ busy: sharing }}
                 disabled={sharing}
                 hitSlop={6}
@@ -416,7 +433,10 @@ export default function ListPage() {
                 {sharing ? (
                   <ActivityIndicator color={colors.headerText} />
                 ) : (
-                  <Icon name="share" color={colors.headerIcon} />
+                  <Icon
+                    name={downloading ? "download" : "share"}
+                    color={colors.headerIcon}
+                  />
                 )}
               </Pressable>
             )}
@@ -643,7 +663,9 @@ export default function ListPage() {
                           accessibilityRole="button"
                           accessibilityLabel={t.list.retryUpload}
                           hitSlop={8}
-                          onPress={() => retry(upload.id)}
+                          onPress={() => {
+                            if (requireVerified()) retry(upload.id);
+                          }}
                         >
                           <Icon name="retry" size={22} color={colors.accent} />
                         </Pressable>
@@ -949,7 +971,11 @@ export default function ListPage() {
                   accessibilityState={{ disabled: !!editingText && !canSend }}
                   disabled={!!editingText && !canSend}
                   onPress={
-                    canSend || editingText ? sendItem : () => setRecording(true)
+                    canSend || editingText
+                      ? sendItem
+                      : () => {
+                          if (requireVerified()) setRecording(true);
+                        }
                   }
                   style={({ pressed }) => [
                     styles.sendButton,
