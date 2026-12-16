@@ -13,6 +13,7 @@ import { SheetModal } from "@/components/ui/sheet-modal";
 import { useIconBackground, useWhatsAppColors } from "@/constants/whatsapp";
 import { ALL_GROUP, useLists } from "@/data/lists-store";
 import type { TodoList } from "@/data/todo-lists";
+import { groupLabel } from "@/lib/group-name";
 import { useStrings } from "@/lib/i18n";
 
 const ICONS = [
@@ -93,7 +94,7 @@ function ListForm({
   };
 
   const groupOptions = [{ label: t.home.noGroup, value: "" }].concat(
-    groups.map((g) => ({ label: g, value: g })),
+    groups.map((g) => ({ label: groupLabel(g, t), value: g })),
   );
 
   return (
@@ -196,7 +197,7 @@ function ListForm({
               const selected = option.value === group;
               return (
                 <Pressable
-                  key={option.label}
+                  key={option.value}
                   accessibilityRole="radio"
                   accessibilityState={{ selected }}
                   onPress={() => setGroup(option.value)}

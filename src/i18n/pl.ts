@@ -104,6 +104,8 @@ export const pl: Strings = {
       "Listy z tej grupy nie zostaną usunięte. Pozostaną w zakładce Wszystkie.",
     deleteListsMessage: (n) =>
       `Wszystkie elementy ${n === 1 ? "tej listy" : "tych list"} również zostaną usunięte.`,
+    defaultGroups: { Personal: "Osobiste", Work: "Praca", Shopping: "Zakupy" },
+    listsInGroup: "Listy w tej grupie",
     groupName: "Nazwa grupy",
     groupExample: "np. Rodzina",
     enterGroupName: "Wpisz nazwę grupy.",

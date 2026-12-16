@@ -95,6 +95,8 @@ export const tr: Strings = {
       "Bu gruptaki listeler silinmez. Tümü sekmesinde kalırlar.",
     deleteListsMessage: (n: number) =>
       `${n === 1 ? "Bu listedeki" : "Bu listelerdeki"} tüm öğeler de silinecek.`,
+    defaultGroups: { Personal: "Kişisel", Work: "İş", Shopping: "Alışveriş" },
+    listsInGroup: "Bu gruptaki listeler",
     groupName: "Grup adı",
     groupExample: "örn. Aile",
     enterGroupName: "Bir grup adı girin.",

@@ -87,6 +87,12 @@ export const id: Strings = {
       "Daftar di grup ini tidak akan dihapus. Daftar tetap ada di Semua.",
     deleteListsMessage: (n) =>
       `Semua item di ${n === 1 ? "daftar ini" : "daftar-daftar ini"} juga akan dihapus.`,
+    defaultGroups: {
+      Personal: "Pribadi",
+      Work: "Pekerjaan",
+      Shopping: "Belanja",
+    },
+    listsInGroup: "Daftar di grup ini",
     groupName: "Nama grup",
     groupExample: "mis. Keluarga",
     enterGroupName: "Masukkan nama grup.",

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useColorScheme } from "react-native";
 
-import { FONT_SCALES, findAppStyle } from "@/constants/app-styles";
+import { FONT_SCALES, findAppStyle, mix } from "@/constants/app-styles";
 import { useSettings } from "@/lib/settings-provider";
 
 export const ACCENT = "#168C54";
@@ -104,10 +104,16 @@ export function useFontScale() {
 
 /**
  * Background for a list's icon circle: the list's own pastel in light mode,
- * and one shared neutral circle for every list in dark mode.
+ * tinted a little by the chosen style (Classic leaves it as is), and one
+ * shared neutral circle for every list in dark mode.
  */
 export function useIconBackground() {
   const colors = useWhatsAppColors();
   const dark = useColorScheme() === "dark";
-  return (color: string) => (dark ? colors.chip : color);
+  const tint = colors.chipSelected;
+  const classic = tint === WhatsAppColors.light.chipSelected;
+  return (color: string) => {
+    if (dark) return colors.chip;
+    return classic ? color : mix(color, tint, 0.35);
+  };
 }

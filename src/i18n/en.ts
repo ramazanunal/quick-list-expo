@@ -98,6 +98,9 @@ export const en = {
       "The lists in this group won't be deleted. They stay in All.",
     deleteListsMessage: (n: number) =>
       `All items in ${n === 1 ? "this list" : "these lists"} will be deleted too.`,
+    /** Names shown for the groups every account starts with. */
+    defaultGroups: { Personal: "Personal", Work: "Work", Shopping: "Shopping" },
+    listsInGroup: "Lists in this group",
     groupName: "Group name",
     groupExample: "e.g. Family",
     enterGroupName: "Enter a group name.",

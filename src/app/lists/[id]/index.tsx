@@ -750,6 +750,7 @@ export default function ListPage() {
                       styles.bubble,
                       wide && styles.bubbleWide,
                       item.link && styles.bubbleWithLink,
+                      item.link && wide && styles.bubbleWithLinkWide,
                       item.attachment && styles.bubbleWithMedia,
                       { backgroundColor: chat.bubble },
                       pressed && !selecting && styles.pressed,
@@ -1157,6 +1158,8 @@ const styles = StyleSheet.create({
     paddingTop: 4,
     paddingHorizontal: 4,
   },
+  // A card-sized preview, however wide the window is.
+  bubbleWithLinkWide: { width: 480 },
   bubbleWithMedia: {
     paddingTop: 4,
     paddingHorizontal: 4,

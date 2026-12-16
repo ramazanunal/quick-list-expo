@@ -88,6 +88,8 @@ export const ko: Strings = {
       "이 그룹의 목록은 삭제되지 않으며 '전체'에 남아 있습니다.",
     deleteListsMessage: (n) =>
       `${n === 1 ? "이 목록" : "이 목록들"}의 모든 항목도 삭제됩니다.`,
+    defaultGroups: { Personal: "개인", Work: "업무", Shopping: "쇼핑" },
+    listsInGroup: "이 그룹의 목록",
     groupName: "그룹 이름",
     groupExample: "예: 가족",
     enterGroupName: "그룹 이름을 입력하세요.",

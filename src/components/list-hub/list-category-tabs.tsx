@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
 import { Icon } from "@/components/ui/icon";
 import { useWhatsAppColors } from "@/constants/whatsapp";
 import { ALL_GROUP } from "@/data/lists-store";
+import { groupLabel } from "@/lib/group-name";
 import { useStrings } from "@/lib/i18n";
 
 type ListCategoryTabsProps = {
@@ -57,7 +58,7 @@ export function ListCategoryTabs({
                 { color: selected ? colors.chipTextSelected : colors.chipText },
               ]}
             >
-              {editable ? group : t.home.all}
+              {editable ? groupLabel(group, t) : t.home.all}
             </Text>
           </Pressable>
         );

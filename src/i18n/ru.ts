@@ -104,6 +104,8 @@ export const ru: Strings = {
       "Списки этой группы не будут удалены. Они останутся во вкладке «Все».",
     deleteListsMessage: (n) =>
       `Все пункты ${n === 1 ? "этого списка" : "этих списков"} тоже будут удалены.`,
+    defaultGroups: { Personal: "Личное", Work: "Работа", Shopping: "Покупки" },
+    listsInGroup: "Списки в этой группе",
     groupName: "Название группы",
     groupExample: "напр. Семья",
     enterGroupName: "Введите название группы.",

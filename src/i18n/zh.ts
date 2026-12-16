@@ -84,6 +84,8 @@ export const zh: Strings = {
     deleteGroupMessage: "此分组中的清单不会被删除，它们会保留在“全部”中。",
     deleteListsMessage: (n) =>
       `${n === 1 ? "此清单" : "这些清单"}中的所有项目也将被删除。`,
+    defaultGroups: { Personal: "个人", Work: "工作", Shopping: "购物" },
+    listsInGroup: "此分组中的清单",
     groupName: "分组名称",
     groupExample: "例如：家人",
     enterGroupName: "请输入分组名称。",

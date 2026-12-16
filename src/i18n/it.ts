@@ -101,6 +101,8 @@ export const it: Strings = {
       "Le liste di questo gruppo non verranno eliminate. Restano in Tutte.",
     deleteListsMessage: (n) =>
       `Verranno eliminati anche tutti gli elementi di ${s(n, "questa lista", "queste liste")}.`,
+    defaultGroups: { Personal: "Personale", Work: "Lavoro", Shopping: "Spesa" },
+    listsInGroup: "Liste in questo gruppo",
     groupName: "Nome del gruppo",
     groupExample: "es. Famiglia",
     enterGroupName: "Inserisci un nome per il gruppo.",

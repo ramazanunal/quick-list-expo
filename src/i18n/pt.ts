@@ -101,6 +101,12 @@ export const pt: Strings = {
       "As listas deste grupo não serão excluídas. Elas continuam em Todas.",
     deleteListsMessage: (n) =>
       `Todos os itens ${s(n, "desta lista", "destas listas")} também serão excluídos.`,
+    defaultGroups: {
+      Personal: "Pessoal",
+      Work: "Trabalho",
+      Shopping: "Compras",
+    },
+    listsInGroup: "Listas deste grupo",
     groupName: "Nome do grupo",
     groupExample: "ex.: Família",
     enterGroupName: "Digite um nome para o grupo.",

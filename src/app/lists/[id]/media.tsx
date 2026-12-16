@@ -27,7 +27,9 @@ import { useStrings } from "@/lib/i18n";
 
 type Tab = "media" | "audio" | "docs" | "links";
 
-const COLUMNS = 3;
+/** Three photos across on phones; more, about this wide, in big windows. */
+const MIN_COLUMNS = 3;
+const TILE_WIDTH = 200;
 const GAP = 2;
 
 /** An item with its attachment, for the media, audio and docs tabs. */
@@ -40,7 +42,11 @@ export default function ListMediaPage() {
   const colors = useWhatsAppColors();
   const t = useStrings();
   const formatDate = useDateFormatter();
-  const { width } = useWindowDimensions();
+  // The grid's own width: in wide web windows the lists take up the left side.
+  // Until it is measured, the window's width, which is right on phones.
+  const window = useWindowDimensions();
+  const [measured, setMeasured] = useState<number | null>(null);
+  const width = measured ?? window.width;
   const { items, loading } = useListItems(id);
   const [tab, setTab] = useState<Tab>("media");
   const [viewing, setViewing] = useState<Attachment | null>(null);
@@ -64,7 +70,9 @@ export default function ListMediaPage() {
     };
   }, [items]);
 
-  const tile = (width - GAP * (COLUMNS - 1)) / COLUMNS;
+  const columns = Math.max(MIN_COLUMNS, Math.floor(width / TILE_WIDTH));
+  // Rounded down so a row never ends up wider than the grid.
+  const tile = Math.max(0, Math.floor((width - GAP * (columns - 1)) / columns));
 
   const empty = (icon: IconName, text: string) =>
     loading ? undefined : (
@@ -96,9 +104,11 @@ export default function ListMediaPage() {
 
       {tab === "media" && (
         <FlatList
-          key="media"
+          // FlatList can't change its number of columns: start a new one.
+          key={`media-${columns}`}
+          onLayout={(event) => setMeasured(event.nativeEvent.layout.width)}
           data={media}
-          numColumns={COLUMNS}
+          numColumns={columns}
           keyExtractor={(item) => item.id}
           columnWrapperStyle={{ gap: GAP }}
           contentContainerStyle={{ gap: GAP, paddingBottom: 24 }}

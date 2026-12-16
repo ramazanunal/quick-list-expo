@@ -90,6 +90,8 @@ export const ja: Strings = {
       "このグループのリストは削除されません。「すべて」に残ります。",
     deleteListsMessage: (n) =>
       `${n === 1 ? "このリスト" : "これらのリスト"}のすべての項目も削除されます。`,
+    defaultGroups: { Personal: "個人", Work: "仕事", Shopping: "買い物" },
+    listsInGroup: "このグループのリスト",
     groupName: "グループ名",
     groupExample: "例：家族",
     enterGroupName: "グループ名を入力してください。",

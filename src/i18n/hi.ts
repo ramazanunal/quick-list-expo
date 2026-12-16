@@ -97,6 +97,8 @@ export const hi: Strings = {
     deleteGroupMessage: "इस समूह की सूचियाँ नहीं हटेंगी। वे 'सभी' में बनी रहेंगी।",
     deleteListsMessage: (n) =>
       `${n === 1 ? "इस सूची" : "इन सूचियों"} के सभी आइटम भी हटा दिए जाएँगे।`,
+    defaultGroups: { Personal: "निजी", Work: "काम", Shopping: "ख़रीदारी" },
+    listsInGroup: "इस ग्रुप की लिस्ट",
     groupName: "समूह का नाम",
     groupExample: "जैसे परिवार",
     enterGroupName: "समूह का नाम दर्ज करें।",

@@ -4,11 +4,13 @@ import { Platform } from "react-native";
 import { mix } from "@/constants/app-styles";
 import { useWhatsAppColors } from "@/constants/whatsapp";
 
-const STYLE_ID = "quick-list-scrollbars";
+const STYLE_ID = "quick-list-web-styles";
 
 // Thin scrollbars that take their colors from CSS variables, so a theme
 // change only updates the variables. `scrollbar-color` covers Chrome, Edge
 // and Firefox; the ::-webkit-scrollbar rules cover Safari.
+// Text fields drop the browser's focus outline: the cursor shows the focus.
+// Buttons and links keep theirs, for people using the keyboard.
 const CSS = `
 * {
   scrollbar-width: thin;
@@ -21,11 +23,13 @@ const CSS = `
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover { background-color: var(--scrollbar-thumb-hover); }
+input:focus, textarea:focus { outline: none; }
 `;
 
 /**
  * Web only: styles every scrollbar in the app to match the current theme,
- * like WhatsApp Web's slim scrollbars. Does nothing on phones.
+ * like WhatsApp Web's slim scrollbars, and removes the browser's outline
+ * around focused text fields. Does nothing on phones.
  */
 export function useWebScrollbars() {
   const colors = useWhatsAppColors();

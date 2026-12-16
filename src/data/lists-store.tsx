@@ -54,6 +54,7 @@ import {
 import { fetchLinkPreview, firstUrl } from "@/lib/links";
 import { syncReminders, type Reminder } from "@/lib/reminders";
 import { occurrences, type Repeat } from "@/lib/repeat";
+import { groupLabel } from "@/lib/group-name";
 import { getStrings } from "@/lib/i18n";
 
 export const ALL_GROUP = "All";
@@ -77,7 +78,8 @@ type ListsStore = {
   groups: string[];
   /** Returns an error message if the name can't be used, otherwise null. */
   validateGroupName: (name: string, currentName?: string) => string | null;
-  saveGroup: (name: string, listIds: string[], currentName?: string) => void;
+  /** Returns the name the group is saved under. */
+  saveGroup: (name: string, listIds: string[], currentName?: string) => string;
   deleteGroup: (name: string) => void;
   /** Adds a new list and returns its id right away (works offline). */
   createList: (input: NewList) => string;
@@ -480,8 +482,13 @@ export function ListsProvider({ children }: { children: ReactNode }) {
       if (lower === ALL_GROUP.toLowerCase()) {
         return t.reserved(ALL_GROUP);
       }
+      // Keeping a group's own name is always fine.
+      if (trimmed === currentName) return null;
       const taken = groups.some(
-        (group) => group !== currentName && group.toLowerCase() === lower,
+        (group) =>
+          group !== currentName &&
+          (group.toLowerCase() === lower ||
+            groupLabel(group, getStrings()).toLowerCase() === lower),
       );
       return taken ? t.groupExists : null;
     };
@@ -492,7 +499,12 @@ export function ListsProvider({ children }: { children: ReactNode }) {
       currentName?: string,
     ) => {
       const owner = requireUid();
-      const newName = name.trim();
+      // A default group left as shown (translated) keeps its saved name, so it
+      // still follows the app's language.
+      const newName =
+        currentName && name.trim() === groupLabel(currentName, getStrings())
+          ? currentName
+          : name.trim();
       const selected = new Set(listIds);
       const batch = writeBatch(db);
 
@@ -519,6 +531,7 @@ export function ListsProvider({ children }: { children: ReactNode }) {
       }
 
       batch.commit().catch(reportError("saveGroup"));
+      return newName;
     };
 
     const deleteGroup = (name: string) => {

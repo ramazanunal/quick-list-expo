@@ -101,6 +101,12 @@ export const de: Strings = {
       "Die Listen in dieser Gruppe werden nicht gelöscht. Sie bleiben unter Alle.",
     deleteListsMessage: (n) =>
       `Alle Einträge in ${s(n, "dieser Liste", "diesen Listen")} werden ebenfalls gelöscht.`,
+    defaultGroups: {
+      Personal: "Privat",
+      Work: "Arbeit",
+      Shopping: "Einkaufen",
+    },
+    listsInGroup: "Listen in dieser Gruppe",
     groupName: "Gruppenname",
     groupExample: "z. B. Familie",
     enterGroupName: "Gib einen Gruppennamen ein.",
