@@ -95,6 +95,12 @@ export const fr: Strings = {
       "Les listes de ce groupe ne seront pas supprimées. Elles restent dans Toutes.",
     deleteListsMessage: (n) =>
       `Tous les éléments de ${s(n, "cette liste", "ces listes")} seront aussi supprimés.`,
+    defaultGroups: {
+      Personal: "Personnel",
+      Work: "Travail",
+      Shopping: "Courses",
+    },
+    listsInGroup: "Listes de ce groupe",
     groupName: "Nom du groupe",
     groupExample: "ex. Famille",
     enterGroupName: "Saisissez un nom de groupe.",
@@ -281,6 +287,8 @@ export const fr: Strings = {
     sendVoice: "Envoyer la note vocale",
     noSharing: "Le partage n’est pas disponible sur cet appareil.",
     share: "Partager",
+    download: "Télécharger",
+    downloadFailed: "Échec du téléchargement",
     openLinkFailed: "Impossible d’ouvrir le lien",
   },
   settings: {
@@ -297,8 +305,7 @@ export const fr: Strings = {
     fullPageSubtitle: "Alertes plein écran, report",
     bannerSubtitle: "Bannières, son, vibration",
     theme: "Thème",
-    themeSubtitle: (mode, style) =>
-      `${mode} · ${style} · taille du texte, fond d’écran`,
+    themeSubtitle: (style) => `${style} · taille du texte, fond d’écran`,
     language: "Langue",
     languageSystem: (name) => `Langue du téléphone (${name})`,
     help: "Aide et commentaires",
@@ -306,23 +313,17 @@ export const fr: Strings = {
     version: (version) => `Quick List · version ${version}`,
   },
   styles: {
-    classic: "Classique",
+    classic: "Vert",
     ocean: "Océan",
     sunset: "Coucher de soleil",
     lavender: "Lavande",
     graphite: "Graphite",
-  },
-  themeMode: {
-    system: "Par défaut du système",
-    light: "Clair",
-    dark: "Sombre",
   },
   theme: {
     title: "Thème",
     photoFailed: "Impossible d’utiliser cette photo",
     preview: "Aperçu",
     previewItems: ["Acheter du lait", "Appeler maman à 18 h 🎉"],
-    mode: "Mode",
     style: "Style",
     wholeApp: "Appliquer à toute l’app",
     wholeAppOn: "Couleurs, icônes, en-têtes et réglages utilisent ce style",
@@ -342,7 +343,7 @@ export const fr: Strings = {
     textColor: "Couleur du texte",
     reset: "Rétablir les valeurs par défaut",
     resetHint:
-      "Style classique, texte moyen, sans photo ni couleurs personnalisées",
+      "Style Lavande, texte moyen, sans photo ni couleurs personnalisées",
     styleColor: "Utiliser la couleur du style",
     auto: "Auto",
     create: "Créer",
@@ -351,11 +352,6 @@ export const fr: Strings = {
     editStyle: "Modifier le style",
     editStyleHint: "Appui long pour modifier",
     styleName: "Nom du style",
-    customDark: "Personnaliser le mode sombre",
-    customDarkOff:
-      "Désactivé : le mode sombre utilise des teintes plus foncées de ces couleurs.",
-    customDarkOn:
-      "Choisissez les couleurs du mode sombre dans l’onglet Sombre.",
     wallpaperPhoto: "Photo de fond (facultative)",
     photoNote: "La photo est conservée uniquement sur ce téléphone.",
     accentColor: "Couleur d’accent",
@@ -527,6 +523,30 @@ export const fr: Strings = {
       "Ce compte est différent de celui avec lequel vous êtes connecté.",
     notAllowed:
       "La connexion par e-mail n’est pas encore activée pour cette app.",
+  },
+  verifyEmail: {
+    title: "Vérifiez votre e-mail",
+    barHint: "Nécessaire pour ajouter des photos, messages vocaux et fichiers.",
+    explain: (email) =>
+      `Pour ajouter des photos, messages vocaux et fichiers, confirmez d'abord que ${email} est votre adresse e-mail. Nous vous enverrons un lien.`,
+    sentTo: (email) =>
+      `Nous avons envoyé un lien à ${email}. Ouvrez-le, puis revenez ici. Si vous ne trouvez pas l'e-mail, regardez dans vos spams.`,
+    send: "Envoyer le lien",
+    opened: "J'ai ouvert le lien",
+    notYet: "Pas encore vérifié. Ouvrez d'abord le lien reçu par e-mail.",
+    sendAgain: "Renvoyer",
+    sendAgainIn: (seconds) => `Renvoyer dans ${seconds} s`,
+    change: "Changer d'e-mail",
+    changeHint:
+      "Nous enverrons un lien à la nouvelle adresse. Votre e-mail changera quand vous l'ouvrirez, et vous devrez vous reconnecter.",
+    newEmail: "Nouvelle adresse e-mail",
+    changeSent: (email) =>
+      `Nous avons envoyé un lien à ${email}. Ouvrez-le, puis reconnectez-vous avec cette adresse. Si vous ne trouvez pas l'e-mail, regardez dans vos spams.`,
+    verified: "E-mail vérifié",
+    verifiedHint:
+      "Vous pouvez maintenant ajouter des photos, messages vocaux et fichiers.",
+    needed: "Vérifiez votre e-mail pour envoyer des fichiers.",
+    notVerified: "Non vérifié",
   },
   changePassword: {
     changed: "Mot de passe modifié",

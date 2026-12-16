@@ -1,6 +1,6 @@
 import { router } from "expo-router";
-import { Alert } from "react-native";
 
+import { useVerifyEmail } from "@/components/auth/verify-email";
 import {
   Divider,
   Footnote,
@@ -8,12 +8,14 @@ import {
   SettingRow,
   SettingsPage,
 } from "@/components/settings/settings-ui";
+import { Alert } from "@/lib/alert";
 import { useAuth } from "@/lib/auth-provider";
 import { signOut } from "@/lib/google-sign-in";
 import { useStrings } from "@/lib/i18n";
 
 export default function AccountScreen() {
   const { profile } = useAuth();
+  const { unverified, openVerify } = useVerifyEmail();
   const providers = profile?.providers ?? [];
   const hasPassword = providers.includes("password");
   const t = useStrings();
@@ -43,7 +45,12 @@ export default function AccountScreen() {
       <SettingRow
         icon="mail"
         title={t.account.emailAddress}
-        subtitle={profile?.email ?? t.account.noEmail}
+        subtitle={
+          unverified
+            ? `${profile?.email} · ${t.verifyEmail.notVerified}`
+            : (profile?.email ?? t.account.noEmail)
+        }
+        onPress={unverified ? openVerify : undefined}
       />
       <SettingRow
         icon="key"

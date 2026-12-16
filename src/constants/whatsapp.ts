@@ -1,7 +1,12 @@
 import { useMemo } from "react";
 import { useColorScheme } from "react-native";
 
-import { FONT_SCALES, findAppStyle } from "@/constants/app-styles";
+import {
+  DEFAULT_STYLE,
+  FONT_SCALES,
+  findAppStyle,
+  mix,
+} from "@/constants/app-styles";
 import { useSettings } from "@/lib/settings-provider";
 
 export const ACCENT = "#168C54";
@@ -67,7 +72,7 @@ export const WhatsAppColors = {
 
 /**
  * The app's colors: light or dark, with the chosen style (Settings → Theme)
- * unless the user keeps the style to the inside of lists.
+ * or the default style if the user keeps theirs to the inside of lists.
  */
 export function useWhatsAppColors() {
   const mode = useColorScheme() === "dark" ? "dark" : "light";
@@ -75,7 +80,9 @@ export function useWhatsAppColors() {
   return useMemo(
     () => ({
       ...WhatsAppColors[mode],
-      ...(styleAppWide ? findAppStyle(chatStyle, customStyles)[mode] : {}),
+      ...findAppStyle(styleAppWide ? chatStyle : DEFAULT_STYLE, customStyles)[
+        mode
+      ],
     }),
     [mode, chatStyle, styleAppWide, customStyles],
   );
@@ -104,10 +111,16 @@ export function useFontScale() {
 
 /**
  * Background for a list's icon circle: the list's own pastel in light mode,
- * and one shared neutral circle for every list in dark mode.
+ * tinted a little by the chosen style (Green leaves it as is), and one
+ * shared neutral circle for every list in dark mode.
  */
 export function useIconBackground() {
   const colors = useWhatsAppColors();
   const dark = useColorScheme() === "dark";
-  return (color: string) => (dark ? colors.chip : color);
+  const tint = colors.chipSelected;
+  const green = tint === WhatsAppColors.light.chipSelected;
+  return (color: string) => {
+    if (dark) return colors.chip;
+    return green ? color : mix(color, tint, 0.35);
+  };
 }

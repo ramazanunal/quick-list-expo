@@ -59,6 +59,7 @@ const ICONS = {
   vibrate: { ios: "iphone.radiowaves.left.and.right", android: "vibration" },
   copy: { ios: "doc.on.doc", android: "content_copy" },
   share: { ios: "square.and.arrow.up", android: "share" },
+  download: { ios: "square.and.arrow.down", android: "download" },
   retry: { ios: "arrow.clockwise", android: "refresh" },
   eye: { ios: "eye", android: "visibility" },
   eyeSlash: { ios: "eye.slash", android: "visibility_off" },

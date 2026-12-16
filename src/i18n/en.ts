@@ -98,6 +98,9 @@ export const en = {
       "The lists in this group won't be deleted. They stay in All.",
     deleteListsMessage: (n: number) =>
       `All items in ${n === 1 ? "this list" : "these lists"} will be deleted too.`,
+    /** Names shown for the groups every account starts with. */
+    defaultGroups: { Personal: "Personal", Work: "Work", Shopping: "Shopping" },
+    listsInGroup: "Lists in this group",
     groupName: "Group name",
     groupExample: "e.g. Family",
     enterGroupName: "Enter a group name.",
@@ -291,6 +294,8 @@ export const en = {
     sendVoice: "Send voice note",
     noSharing: "Sharing isn't available on this device.",
     share: "Share",
+    download: "Download",
+    downloadFailed: "Couldn't download",
     openLinkFailed: "Couldn't open link",
   },
 
@@ -308,8 +313,7 @@ export const en = {
     fullPageSubtitle: "Full-page alerts, snooze",
     bannerSubtitle: "Banners, sound, vibration",
     theme: "Theme",
-    themeSubtitle: (mode: string, style: string) =>
-      `${mode} · ${style} · font size, wallpaper`,
+    themeSubtitle: (style: string) => `${style} · font size, wallpaper`,
     language: "Language",
     languageSystem: (name: string) => `Phone's language (${name})`,
     help: "Help & feedback",
@@ -319,25 +323,18 @@ export const en = {
 
   /** App style names (Settings → Theme), by style id. */
   styles: {
-    classic: "Classic",
+    classic: "Green",
     ocean: "Ocean",
     sunset: "Sunset",
     lavender: "Lavender",
     graphite: "Graphite",
   } as Record<string, string>,
 
-  themeMode: {
-    system: "System default",
-    light: "Light",
-    dark: "Dark",
-  },
-
   theme: {
     title: "Theme",
     photoFailed: "Couldn't use that photo",
     preview: "Preview",
     previewItems: ["Buy milk", "Call mom at 6 🎉"],
-    mode: "Mode",
     style: "Style",
     wholeApp: "Apply to the whole app",
     wholeAppOn: "Colors, icons, headers and settings use this style",
@@ -356,7 +353,7 @@ export const en = {
     bubbleColor: "Bubble color",
     textColor: "Text color",
     reset: "Reset to default",
-    resetHint: "Classic style, medium text, no photo, no custom colors",
+    resetHint: "Lavender style, medium text, no photo, no custom colors",
     styleColor: "Use the style's color",
     auto: "Auto",
     create: "Create",
@@ -365,9 +362,6 @@ export const en = {
     editStyle: "Edit style",
     editStyleHint: "Long press to edit",
     styleName: "Style name",
-    customDark: "Customize dark mode",
-    customDarkOff: "Off: dark mode uses darker shades of these colors.",
-    customDarkOn: "Pick the dark mode colors in the Dark tab above.",
     wallpaperPhoto: "Wallpaper photo (optional)",
     photoNote: "The photo is kept on this phone only.",
     accentColor: "Accent color",
@@ -544,6 +538,29 @@ export const en = {
     notAllowed: "Email sign-in isn't enabled for this app yet.",
   },
 
+  verifyEmail: {
+    title: "Verify your email",
+    barHint: "Needed to add photos, voice messages and files.",
+    explain: (email: string) =>
+      `To add photos, voice messages and files, first confirm that ${email} is your email. We'll send you a link.`,
+    sentTo: (email: string) =>
+      `We sent a link to ${email}. Open it, then come back here. If you can't find the email, check your spam folder.`,
+    send: "Send link",
+    opened: "I've opened the link",
+    notYet: "Not verified yet. Open the link in the email first.",
+    sendAgain: "Send again",
+    sendAgainIn: (seconds: number) => `Send again in ${seconds} s`,
+    change: "Change email",
+    changeHint:
+      "We'll send a link to the new address. Your email changes when you open it, and you'll then need to sign in again.",
+    newEmail: "New email address",
+    changeSent: (email: string) =>
+      `We sent a link to ${email}. Open it, then sign in again with that address. If you can't find the email, check your spam folder.`,
+    verified: "Email verified",
+    verifiedHint: "You can now add photos, voice messages and files.",
+    needed: "Verify your email to upload files.",
+    notVerified: "Not verified",
+  },
   changePassword: {
     changed: "Password changed",
     changedMessage: "Use your new password next time.",

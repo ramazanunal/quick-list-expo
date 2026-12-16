@@ -95,6 +95,8 @@ export const tr: Strings = {
       "Bu gruptaki listeler silinmez. Tümü sekmesinde kalırlar.",
     deleteListsMessage: (n: number) =>
       `${n === 1 ? "Bu listedeki" : "Bu listelerdeki"} tüm öğeler de silinecek.`,
+    defaultGroups: { Personal: "Kişisel", Work: "İş", Shopping: "Alışveriş" },
+    listsInGroup: "Bu gruptaki listeler",
     groupName: "Grup adı",
     groupExample: "örn. Aile",
     enterGroupName: "Bir grup adı girin.",
@@ -290,6 +292,8 @@ export const tr: Strings = {
     sendVoice: "Sesli notu gönder",
     noSharing: "Bu cihazda paylaşım kullanılamıyor.",
     share: "Paylaş",
+    download: "İndir",
+    downloadFailed: "İndirilemedi",
     openLinkFailed: "Bağlantı açılamadı",
   },
 
@@ -307,8 +311,7 @@ export const tr: Strings = {
     fullPageSubtitle: "Tam sayfa uyarılar, erteleme",
     bannerSubtitle: "Bildirim, ses, titreşim",
     theme: "Tema",
-    themeSubtitle: (mode: string, style: string) =>
-      `${mode} · ${style} · yazı boyutu, duvar kâğıdı`,
+    themeSubtitle: (style: string) => `${style} · yazı boyutu, duvar kâğıdı`,
     language: "Dil",
     languageSystem: (name: string) => `Telefonun dili (${name})`,
     help: "Yardım ve geri bildirim",
@@ -318,17 +321,11 @@ export const tr: Strings = {
   },
 
   styles: {
-    classic: "Klasik",
+    classic: "Yeşil",
     ocean: "Okyanus",
     sunset: "Gün batımı",
     lavender: "Lavanta",
     graphite: "Grafit",
-  },
-
-  themeMode: {
-    system: "Sistem varsayılanı",
-    light: "Açık",
-    dark: "Koyu",
   },
 
   theme: {
@@ -336,7 +333,6 @@ export const tr: Strings = {
     photoFailed: "Bu fotoğraf kullanılamadı",
     preview: "Önizleme",
     previewItems: ["Süt al", "Annemi 6'da ara 🎉"],
-    mode: "Mod",
     style: "Stil",
     wholeApp: "Tüm uygulamaya uygula",
     wholeAppOn: "Renkler, simgeler, başlıklar ve ayarlar bu stili kullanır",
@@ -355,7 +351,7 @@ export const tr: Strings = {
     bubbleColor: "Balon rengi",
     textColor: "Yazı rengi",
     reset: "Varsayılana sıfırla",
-    resetHint: "Klasik stil, orta yazı, fotoğraf ve özel renk yok",
+    resetHint: "Lavanta stili, orta yazı, fotoğraf ve özel renk yok",
     styleColor: "Stilin rengini kullan",
     auto: "Oto",
     create: "Oluştur",
@@ -364,10 +360,6 @@ export const tr: Strings = {
     editStyle: "Stili düzenle",
     editStyleHint: "Düzenlemek için basılı tutun",
     styleName: "Stil adı",
-    customDark: "Koyu modu özelleştir",
-    customDarkOff:
-      "Kapalı: koyu mod bu renklerin daha koyu tonlarını kullanır.",
-    customDarkOn: "Koyu mod renklerini yukarıdaki Koyu sekmesinden seçin.",
     wallpaperPhoto: "Duvar kâğıdı fotoğrafı (isteğe bağlı)",
     photoNote: "Fotoğraf yalnızca bu telefonda saklanır.",
     accentColor: "Vurgu rengi",
@@ -545,6 +537,29 @@ export const tr: Strings = {
     notAllowed: "E-postayla giriş bu uygulamada henüz etkin değil.",
   },
 
+  verifyEmail: {
+    title: "E-postanı doğrula",
+    barHint: "Fotoğraf, sesli mesaj ve dosya eklemek için gerekli.",
+    explain: (email) =>
+      `Fotoğraf, sesli mesaj ve dosya eklemek için önce ${email} adresinin sana ait olduğunu doğrula. Sana bir bağlantı göndereceğiz.`,
+    sentTo: (email) =>
+      `${email} adresine bir bağlantı gönderdik. Bağlantıyı aç, sonra buraya dön. E-postayı bulamıyorsan spam klasörüne bak.`,
+    send: "Bağlantı gönder",
+    opened: "Bağlantıyı açtım",
+    notYet: "Henüz doğrulanmadı. Önce e-postadaki bağlantıyı aç.",
+    sendAgain: "Tekrar gönder",
+    sendAgainIn: (seconds) => `${seconds} sn sonra tekrar gönder`,
+    change: "E-postayı değiştir",
+    changeHint:
+      "Yeni adrese bir bağlantı göndereceğiz. Bağlantıyı açtığında e-postan değişir ve yeniden giriş yapman gerekir.",
+    newEmail: "Yeni e-posta adresi",
+    changeSent: (email) =>
+      `${email} adresine bir bağlantı gönderdik. Bağlantıyı aç, sonra bu adresle yeniden giriş yap. E-postayı bulamıyorsan spam klasörüne bak.`,
+    verified: "E-posta doğrulandı",
+    verifiedHint: "Artık fotoğraf, sesli mesaj ve dosya ekleyebilirsin.",
+    needed: "Dosya yüklemek için e-postanı doğrula.",
+    notVerified: "Doğrulanmadı",
+  },
   changePassword: {
     changed: "Şifre değiştirildi",
     changedMessage: "Bir dahaki sefere yeni şifrenizi kullanın.",

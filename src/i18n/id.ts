@@ -87,6 +87,12 @@ export const id: Strings = {
       "Daftar di grup ini tidak akan dihapus. Daftar tetap ada di Semua.",
     deleteListsMessage: (n) =>
       `Semua item di ${n === 1 ? "daftar ini" : "daftar-daftar ini"} juga akan dihapus.`,
+    defaultGroups: {
+      Personal: "Pribadi",
+      Work: "Pekerjaan",
+      Shopping: "Belanja",
+    },
+    listsInGroup: "Daftar di grup ini",
     groupName: "Nama grup",
     groupExample: "mis. Keluarga",
     enterGroupName: "Masukkan nama grup.",
@@ -269,6 +275,8 @@ export const id: Strings = {
     sendVoice: "Kirim catatan suara",
     noSharing: "Berbagi tidak tersedia di perangkat ini.",
     share: "Bagikan",
+    download: "Unduh",
+    downloadFailed: "Gagal mengunduh",
     openLinkFailed: "Tidak dapat membuka tautan",
   },
   settings: {
@@ -285,8 +293,7 @@ export const id: Strings = {
     fullPageSubtitle: "Peringatan layar penuh, tunda",
     bannerSubtitle: "Banner, suara, getar",
     theme: "Tema",
-    themeSubtitle: (mode, style) =>
-      `${mode} · ${style} · ukuran huruf, wallpaper`,
+    themeSubtitle: (style) => `${style} · ukuran huruf, wallpaper`,
     language: "Bahasa",
     languageSystem: (name) => `Bahasa ponsel (${name})`,
     help: "Bantuan & masukan",
@@ -294,23 +301,17 @@ export const id: Strings = {
     version: (version) => `Quick List · versi ${version}`,
   },
   styles: {
-    classic: "Klasik",
+    classic: "Hijau",
     ocean: "Samudra",
     sunset: "Senja",
     lavender: "Lavender",
     graphite: "Grafit",
-  },
-  themeMode: {
-    system: "Bawaan sistem",
-    light: "Terang",
-    dark: "Gelap",
   },
   theme: {
     title: "Tema",
     photoFailed: "Tidak dapat memakai foto itu",
     preview: "Pratinjau",
     previewItems: ["Beli susu", "Telepon ibu jam 6 🎉"],
-    mode: "Mode",
     style: "Gaya",
     wholeApp: "Terapkan ke seluruh aplikasi",
     wholeAppOn: "Warna, ikon, header, dan pengaturan memakai gaya ini",
@@ -329,7 +330,7 @@ export const id: Strings = {
     bubbleColor: "Warna gelembung",
     textColor: "Warna teks",
     reset: "Kembalikan ke bawaan",
-    resetHint: "Gaya klasik, teks sedang, tanpa foto, tanpa warna khusus",
+    resetHint: "Gaya Lavender, teks sedang, tanpa foto, tanpa warna khusus",
     styleColor: "Gunakan warna gaya",
     auto: "Otomatis",
     create: "Buat",
@@ -338,10 +339,6 @@ export const id: Strings = {
     editStyle: "Edit gaya",
     editStyleHint: "Tekan lama untuk mengedit",
     styleName: "Nama gaya",
-    customDark: "Sesuaikan mode gelap",
-    customDarkOff:
-      "Nonaktif: mode gelap memakai versi lebih gelap dari warna ini.",
-    customDarkOn: "Pilih warna mode gelap di tab Gelap di atas.",
     wallpaperPhoto: "Foto wallpaper (opsional)",
     photoNote: "Foto hanya disimpan di ponsel ini.",
     accentColor: "Warna aksen",
@@ -511,6 +508,29 @@ export const id: Strings = {
     recentLogin: "Demi keamanan, konfirmasi bahwa ini Anda lalu coba lagi.",
     userMismatch: "Itu akun yang berbeda dari akun yang sedang Anda gunakan.",
     notAllowed: "Masuk dengan email belum diaktifkan untuk aplikasi ini.",
+  },
+  verifyEmail: {
+    title: "Verifikasi email Anda",
+    barHint: "Diperlukan untuk menambahkan foto, pesan suara, dan file.",
+    explain: (email) =>
+      `Untuk menambahkan foto, pesan suara, dan file, konfirmasi dulu bahwa ${email} adalah email Anda. Kami akan mengirimkan tautan.`,
+    sentTo: (email) =>
+      `Kami mengirim tautan ke ${email}. Buka tautannya, lalu kembali ke sini. Jika emailnya tidak ada, periksa folder spam.`,
+    send: "Kirim tautan",
+    opened: "Saya sudah membuka tautan",
+    notYet: "Belum terverifikasi. Buka dulu tautan di email.",
+    sendAgain: "Kirim lagi",
+    sendAgainIn: (seconds) => `Kirim lagi dalam ${seconds} dtk`,
+    change: "Ubah email",
+    changeHint:
+      "Kami akan mengirim tautan ke alamat baru. Email Anda berubah saat tautan dibuka, lalu Anda perlu masuk lagi.",
+    newEmail: "Alamat email baru",
+    changeSent: (email) =>
+      `Kami mengirim tautan ke ${email}. Buka tautannya, lalu masuk lagi dengan alamat itu. Jika emailnya tidak ada, periksa folder spam.`,
+    verified: "Email terverifikasi",
+    verifiedHint: "Sekarang Anda bisa menambahkan foto, pesan suara, dan file.",
+    needed: "Verifikasi email Anda untuk mengunggah file.",
+    notVerified: "Belum terverifikasi",
   },
   changePassword: {
     changed: "Sandi diubah",

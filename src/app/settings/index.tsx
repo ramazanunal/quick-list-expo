@@ -111,7 +111,6 @@ export default function SettingsScreen() {
         icon="theme"
         title={t.settings.theme}
         subtitle={t.settings.themeSubtitle(
-          t.themeMode[settings.theme],
           t.styles[currentStyle.id] ?? currentStyle.name,
         )}
         onPress={() => router.push("/settings/theme")}

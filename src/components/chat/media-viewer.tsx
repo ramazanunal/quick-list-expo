@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { StatusBar } from "expo-status-bar";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useState } from "react";
 import {
@@ -57,6 +58,8 @@ function Pager({
 
   return (
     <View style={styles.container}>
+      {/* White clock and battery icons on black. */}
+      <StatusBar style="light" />
       <FlatList
         data={pages}
         horizontal

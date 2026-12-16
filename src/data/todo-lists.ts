@@ -56,5 +56,8 @@ export type Attachment = {
   voice?: boolean;
 };
 
-/** Groups every new account starts with. */
+/**
+ * Groups every new account starts with. Saved under these names; shown in the
+ * app's language with groupLabel().
+ */
 export const initialGroups = ["Personal", "Work", "Shopping"];

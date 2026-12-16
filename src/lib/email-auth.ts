@@ -6,6 +6,7 @@ import {
   updateProfile,
 } from "firebase/auth";
 
+import { sendVerificationLink } from "@/lib/email-verification";
 import { auth } from "@/lib/firebase-auth";
 import { getStrings, type Strings } from "@/lib/i18n";
 
@@ -52,6 +53,10 @@ export async function signUpWithEmail(
   );
   const displayName = name.trim();
   if (displayName) await updateProfile(user, { displayName });
+  // The account exists either way; the verify dialog can send it again.
+  await sendVerificationLink().catch((error) =>
+    console.warn("Couldn't send the verification email", error),
+  );
 }
 
 export async function resetPassword(email: string) {

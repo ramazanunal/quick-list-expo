@@ -90,6 +90,8 @@ export const ja: Strings = {
       "このグループのリストは削除されません。「すべて」に残ります。",
     deleteListsMessage: (n) =>
       `${n === 1 ? "このリスト" : "これらのリスト"}のすべての項目も削除されます。`,
+    defaultGroups: { Personal: "個人", Work: "仕事", Shopping: "買い物" },
+    listsInGroup: "このグループのリスト",
     groupName: "グループ名",
     groupExample: "例：家族",
     enterGroupName: "グループ名を入力してください。",
@@ -271,6 +273,8 @@ export const ja: Strings = {
     sendVoice: "ボイスメモを送信",
     noSharing: "このデバイスでは共有できません。",
     share: "共有",
+    download: "ダウンロード",
+    downloadFailed: "ダウンロードできませんでした",
     openLinkFailed: "リンクを開けませんでした",
   },
   settings: {
@@ -287,7 +291,7 @@ export const ja: Strings = {
     fullPageSubtitle: "全画面アラート、スヌーズ",
     bannerSubtitle: "バナー、サウンド、バイブレーション",
     theme: "テーマ",
-    themeSubtitle: (mode, style) => `${mode} · ${style} · 文字サイズ、壁紙`,
+    themeSubtitle: (style) => `${style} · 文字サイズ、壁紙`,
     language: "言語",
     languageSystem: (name) => `端末の言語（${name}）`,
     help: "ヘルプとフィードバック",
@@ -295,23 +299,17 @@ export const ja: Strings = {
     version: (version) => `Quick List · バージョン ${version}`,
   },
   styles: {
-    classic: "クラシック",
+    classic: "グリーン",
     ocean: "オーシャン",
     sunset: "サンセット",
     lavender: "ラベンダー",
     graphite: "グラファイト",
-  },
-  themeMode: {
-    system: "システム設定",
-    light: "ライト",
-    dark: "ダーク",
   },
   theme: {
     title: "テーマ",
     photoFailed: "その写真は使用できません",
     preview: "プレビュー",
     previewItems: ["牛乳を買う", "6時に母に電話 🎉"],
-    mode: "モード",
     style: "スタイル",
     wholeApp: "アプリ全体に適用",
     wholeAppOn: "色、アイコン、ヘッダー、設定にこのスタイルを使用",
@@ -330,7 +328,7 @@ export const ja: Strings = {
     bubbleColor: "吹き出しの色",
     textColor: "文字の色",
     reset: "デフォルトに戻す",
-    resetHint: "クラシック、文字サイズ中、写真なし、カスタム色なし",
+    resetHint: "ラベンダー、文字サイズ中、写真なし、カスタム色なし",
     styleColor: "スタイルの色を使用",
     auto: "自動",
     create: "作成",
@@ -339,9 +337,6 @@ export const ja: Strings = {
     editStyle: "スタイルを編集",
     editStyleHint: "長押しで編集",
     styleName: "スタイル名",
-    customDark: "ダークモードをカスタマイズ",
-    customDarkOff: "オフ：ダークモードではこれらの色の暗い色合いを使います。",
-    customDarkOn: "上の「ダーク」タブでダークモードの色を選んでください。",
     wallpaperPhoto: "壁紙の写真（任意）",
     photoNote: "写真はこのスマートフォンにのみ保存されます。",
     accentColor: "アクセントカラー",
@@ -512,6 +507,31 @@ export const ja: Strings = {
       "セキュリティのため、本人確認をしてからもう一度お試しください。",
     userMismatch: "ログイン中のアカウントとは別のアカウントです。",
     notAllowed: "このアプリではまだメールでのログインが有効になっていません。",
+  },
+  verifyEmail: {
+    title: "メールアドレスの確認",
+    barHint: "写真、音声メッセージ、ファイルの追加に必要です。",
+    explain: (email) =>
+      `写真、音声メッセージ、ファイルを追加するには、${email} がご自身のメールアドレスであることを確認してください。リンクをお送りします。`,
+    sentTo: (email) =>
+      `${email} にリンクを送信しました。リンクを開いてから、ここに戻ってください。メールが見つからない場合は、迷惑メールフォルダをご確認ください。`,
+    send: "リンクを送信",
+    opened: "リンクを開きました",
+    notYet: "まだ確認されていません。先にメール内のリンクを開いてください。",
+    sendAgain: "再送信",
+    sendAgainIn: (seconds) => `${seconds}秒後に再送信できます`,
+    change: "メールアドレスを変更",
+    changeHint:
+      "新しいアドレスにリンクを送信します。リンクを開くとメールアドレスが変更され、再度ログインが必要になります。",
+    newEmail: "新しいメールアドレス",
+    changeSent: (email) =>
+      `${email} にリンクを送信しました。リンクを開いてから、そのアドレスで再度ログインしてください。メールが見つからない場合は、迷惑メールフォルダをご確認ください。`,
+    verified: "メールアドレスを確認しました",
+    verifiedHint:
+      "写真、音声メッセージ、ファイルを追加できるようになりました。",
+    needed:
+      "ファイルをアップロードするには、メールアドレスを確認してください。",
+    notVerified: "未確認",
   },
   changePassword: {
     changed: "パスワードを変更しました",

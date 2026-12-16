@@ -16,6 +16,7 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 
+import { VerifyEmailBar } from "@/components/auth/verify-email";
 import { GroupEditor } from "@/components/list-hub/group-editor";
 import { ListCategoryTabs } from "@/components/list-hub/list-category-tabs";
 import { ListCreator } from "@/components/list-hub/list-creator";
@@ -27,6 +28,7 @@ import { useWhatsAppColors } from "@/constants/whatsapp";
 import { ALL_GROUP, useLists } from "@/data/lists-store";
 import type { TodoList } from "@/data/todo-lists";
 import { reminderData } from "@/lib/reminders";
+import { groupLabel } from "@/lib/group-name";
 import { useStrings } from "@/lib/i18n";
 
 /** The web has no notifications to tap; Expo's hook throws there. */
@@ -218,6 +220,8 @@ export function ListHub({ activeListId }: { activeListId?: string }) {
           </View>
         )}
 
+        {!selecting && <VerifyEmailBar />}
+
         <FlatList
           data={filteredLists}
           keyExtractor={(item) => item.id}
@@ -317,7 +321,7 @@ export function ListHub({ activeListId }: { activeListId?: string }) {
       />
       <ActionMenu
         visible={groupMenu.open}
-        title={groupMenu.value}
+        title={groupLabel(groupMenu.value, t)}
         onClose={() => setGroupMenu((current) => ({ ...current, open: false }))}
         actions={[
           {
@@ -338,7 +342,7 @@ export function ListHub({ activeListId }: { activeListId?: string }) {
         visible={confirm.open}
         title={
           confirm.value.kind === "group"
-            ? t.home.deleteGroupTitle(confirm.value.group)
+            ? t.home.deleteGroupTitle(groupLabel(confirm.value.group, t))
             : t.home.deleteListsTitle(confirm.value.ids.length)
         }
         message={
@@ -377,9 +381,10 @@ const styles = StyleSheet.create({
     paddingBottom: 6,
   },
   title: {
-    fontSize: 26,
-    lineHeight: 32,
-    fontWeight: "700",
+    fontSize: 29,
+    lineHeight: 36,
+    fontWeight: "900",
+    letterSpacing: -0.5,
   },
   header: {
     paddingHorizontal: 16,

@@ -104,6 +104,8 @@ export const pl: Strings = {
       "Listy z tej grupy nie zostaną usunięte. Pozostaną w zakładce Wszystkie.",
     deleteListsMessage: (n) =>
       `Wszystkie elementy ${n === 1 ? "tej listy" : "tych list"} również zostaną usunięte.`,
+    defaultGroups: { Personal: "Osobiste", Work: "Praca", Shopping: "Zakupy" },
+    listsInGroup: "Listy w tej grupie",
     groupName: "Nazwa grupy",
     groupExample: "np. Rodzina",
     enterGroupName: "Wpisz nazwę grupy.",
@@ -289,6 +291,8 @@ export const pl: Strings = {
     sendVoice: "Wyślij notatkę głosową",
     noSharing: "Udostępnianie nie jest dostępne na tym urządzeniu.",
     share: "Udostępnij",
+    download: "Pobierz",
+    downloadFailed: "Nie udało się pobrać",
     openLinkFailed: "Nie udało się otworzyć linku",
   },
   settings: {
@@ -305,8 +309,7 @@ export const pl: Strings = {
     fullPageSubtitle: "Alerty pełnoekranowe, odkładanie",
     bannerSubtitle: "Banery, dźwięk, wibracje",
     theme: "Motyw",
-    themeSubtitle: (mode, style) =>
-      `${mode} · ${style} · rozmiar czcionki, tapeta`,
+    themeSubtitle: (style) => `${style} · rozmiar czcionki, tapeta`,
     language: "Język",
     languageSystem: (name) => `Język telefonu (${name})`,
     help: "Pomoc i opinie",
@@ -314,23 +317,17 @@ export const pl: Strings = {
     version: (version) => `Quick List · wersja ${version}`,
   },
   styles: {
-    classic: "Klasyczny",
+    classic: "Zielony",
     ocean: "Ocean",
     sunset: "Zachód słońca",
     lavender: "Lawenda",
     graphite: "Grafit",
-  },
-  themeMode: {
-    system: "Domyślny systemu",
-    light: "Jasny",
-    dark: "Ciemny",
   },
   theme: {
     title: "Motyw",
     photoFailed: "Nie można użyć tego zdjęcia",
     preview: "Podgląd",
     previewItems: ["Kupić mleko", "Zadzwonić do mamy o 18 🎉"],
-    mode: "Tryb",
     style: "Styl",
     wholeApp: "Zastosuj w całej aplikacji",
     wholeAppOn: "Kolory, ikony, nagłówki i ustawienia używają tego stylu",
@@ -349,7 +346,7 @@ export const pl: Strings = {
     bubbleColor: "Kolor dymka",
     textColor: "Kolor tekstu",
     reset: "Przywróć domyślne",
-    resetHint: "Styl klasyczny, średni tekst, bez zdjęcia i własnych kolorów",
+    resetHint: "Styl Lawenda, średni tekst, bez zdjęcia i własnych kolorów",
     styleColor: "Użyj koloru stylu",
     auto: "Auto",
     create: "Utwórz",
@@ -358,10 +355,6 @@ export const pl: Strings = {
     editStyle: "Edytuj styl",
     editStyleHint: "Przytrzymaj, aby edytować",
     styleName: "Nazwa stylu",
-    customDark: "Dostosuj tryb ciemny",
-    customDarkOff:
-      "Wył.: tryb ciemny używa ciemniejszych odcieni tych kolorów.",
-    customDarkOn: "Wybierz kolory trybu ciemnego w karcie Ciemny powyżej.",
     wallpaperPhoto: "Zdjęcie tapety (opcjonalnie)",
     photoNote: "Zdjęcie jest przechowywane tylko na tym telefonie.",
     accentColor: "Kolor akcentu",
@@ -531,6 +524,29 @@ export const pl: Strings = {
     recentLogin: "Dla bezpieczeństwa potwierdź, że to Ty, i spróbuj ponownie.",
     userMismatch: "To inne konto niż to, na które jesteś zalogowany.",
     notAllowed: "Logowanie e-mailem nie jest jeszcze włączone w tej aplikacji.",
+  },
+  verifyEmail: {
+    title: "Potwierdź swój e-mail",
+    barHint: "Wymagane, aby dodawać zdjęcia, wiadomości głosowe i pliki.",
+    explain: (email) =>
+      `Aby dodawać zdjęcia, wiadomości głosowe i pliki, najpierw potwierdź, że ${email} to Twój adres. Wyślemy Ci link.`,
+    sentTo: (email) =>
+      `Wysłaliśmy link na adres ${email}. Otwórz go, a potem wróć tutaj. Jeśli nie widzisz wiadomości, sprawdź folder ze spamem.`,
+    send: "Wyślij link",
+    opened: "Link już otwarty",
+    notYet: "Jeszcze nie potwierdzono. Najpierw otwórz link z wiadomości.",
+    sendAgain: "Wyślij ponownie",
+    sendAgainIn: (seconds) => `Wyślij ponownie za ${seconds} s`,
+    change: "Zmień e-mail",
+    changeHint:
+      "Wyślemy link na nowy adres. E-mail zmieni się po jego otwarciu, a potem trzeba będzie zalogować się ponownie.",
+    newEmail: "Nowy adres e-mail",
+    changeSent: (email) =>
+      `Wysłaliśmy link na adres ${email}. Otwórz go, a potem zaloguj się ponownie tym adresem. Jeśli nie widzisz wiadomości, sprawdź folder ze spamem.`,
+    verified: "E-mail potwierdzony",
+    verifiedHint: "Możesz teraz dodawać zdjęcia, wiadomości głosowe i pliki.",
+    needed: "Potwierdź e-mail, aby przesyłać pliki.",
+    notVerified: "Niepotwierdzony",
   },
   changePassword: {
     changed: "Hasło zmienione",

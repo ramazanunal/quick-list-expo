@@ -13,24 +13,24 @@ import * as SplashScreen from "expo-splash-screen";
 
 import { cacheKeys, readCache, writeCache } from "@/data/local-cache";
 import { db } from "@/lib/firebase";
-import type { CustomStyle, FontSizeSetting } from "@/constants/app-styles";
+import {
+  DEFAULT_STYLE,
+  type CustomStyle,
+  type FontSizeSetting,
+} from "@/constants/app-styles";
 import { resolveLanguage, setLanguage, type LanguageSetting } from "@/lib/i18n";
 import { setReminderPrefs } from "@/lib/reminders";
-import { Appearance } from "react-native";
 
 export type DateFormatSetting =
   "auto" | "dd/mm/yyyy" | "mm/dd/yyyy" | "dd.mm.yyyy" | "yyyy-mm-dd";
 
 export type TimeFormatSetting = "auto" | "12h" | "24h";
 
-export type ThemeSetting = "system" | "light" | "dark";
-
 export type Settings = {
   /** App language; "system" follows the phone. */
   language: LanguageSetting;
   dateFormat: DateFormatSetting;
   timeFormat: TimeFormatSetting;
-  theme: ThemeSetting;
   /** App-wide color style: an APP_STYLES or customStyles id. */
   chatStyle: string;
   /** Styles the user made. */
@@ -56,8 +56,7 @@ const DEFAULTS: Settings = {
   language: "system",
   dateFormat: "auto",
   timeFormat: "auto",
-  theme: "system",
-  chatStyle: "classic",
+  chatStyle: DEFAULT_STYLE,
   customStyles: [],
   styleAppWide: true,
   fontSize: "medium",
@@ -122,15 +121,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     const timer = setTimeout(() => SplashScreen.hide(), 1500);
     return () => clearTimeout(timer);
   }, []);
-
-  // Light/dark override for the whole app; "system" follows the phone.
-  // react-native-web has no override, so the browser's setting always wins.
-  useEffect(() => {
-    if (typeof Appearance.setColorScheme !== "function") return;
-    Appearance.setColorScheme(
-      settings.theme === "system" ? "unspecified" : settings.theme,
-    );
-  }, [settings.theme]);
 
   // Before the splash screen hides, so the first screen is in the right
   // language.
