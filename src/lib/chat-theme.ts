@@ -4,6 +4,7 @@ import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { useSyncExternalStore } from "react";
 
+import { mix } from "@/constants/app-styles";
 import { useStyleColors } from "@/constants/whatsapp";
 import { useSettings } from "@/lib/settings-provider";
 
@@ -41,6 +42,8 @@ export const TEXT_SWATCHES = [
   "#1B5E20",
 ];
 
+const isHex = (color: string) => /^#[0-9a-f]{6}$/i.test(color);
+
 /** "#RRGGBB" with an alpha (0–1) added, for softer text such as times. */
 function withAlpha(hex: string, alpha: number) {
   if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
@@ -62,6 +65,12 @@ export function useChatColors() {
   const { settings } = useSettings();
   const bubbleText = settings.bubbleTextColor ?? colors.bubbleText;
   const ownImage = useWallpaperImage();
+  // Links: the style's accent, pulled toward the bubble's text color so it
+  // stays readable on any bubble (lighter on dark bubbles, darker on light).
+  const link =
+    isHex(bubbleText) && isHex(colors.accent)
+      ? mix(colors.accent, bubbleText, 0.35)
+      : colors.accent;
   const styleImages = useStyleImages();
   return {
     wallpaper: settings.wallpaperColor ?? colors.wallpaper,
@@ -71,6 +80,12 @@ export function useChatColors() {
     bubbleText,
     /** Times and other small text inside a bubble. */
     bubbleMeta: withAlpha(bubbleText, 0.6),
+    /** Links in a bubble, and the edge of a link's preview card. */
+    link,
+    /** Cards inside a bubble (link previews): a soft shade of its text. */
+    bubbleCard: isHex(bubbleText)
+      ? withAlpha(bubbleText, 0.08)
+      : colors.linkCard,
   };
 }
 

@@ -67,6 +67,18 @@ export const id: Strings = {
     gallery: "Galeri",
     useGoogle: "Gunakan foto Google",
   },
+  tabs: {
+    create: "Buat daftar",
+    lists: "Daftar",
+  },
+
+  create: {
+    empty:
+      "Ketik di bawah untuk memulai daftar baru. Namanya diambil dari item pertama, dan bisa diganti nanti.",
+    startNew: "Mulai daftar baru",
+    untitled: "Daftar tanpa judul",
+  },
+
   home: {
     cancelSelection: "Batalkan pilihan",
     deleteSelected: (n) => `Hapus ${n} daftar terpilih`,
@@ -125,7 +137,6 @@ export const id: Strings = {
     closeSearch: "Tutup pencarian",
     searchList: "Cari di daftar ini",
     searchPlaceholder: "Cari…",
-    mediaHint: "Membuka media, tautan, dan dokumen",
     mediaLabel: "Media, tautan, dan dokumen",
     noMatch: (query) => `Tidak ada item yang cocok dengan “${query}”.`,
     empty: "Belum ada item. Ketik di bawah untuk menambahkan.",

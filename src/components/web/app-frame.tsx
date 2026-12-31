@@ -66,7 +66,10 @@ export function AppFrame({
           { width: sidebar, borderRightColor: colors.divider },
         ]}
       >
-        <ListHub activeListId={activeListId} />
+        <ListHub
+          activeListId={activeListId}
+          creatingActive={pathname === "/"}
+        />
       </View>
       <View style={styles.main}>{children}</View>
     </View>

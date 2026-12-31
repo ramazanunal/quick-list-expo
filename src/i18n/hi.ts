@@ -79,6 +79,18 @@ export const hi: Strings = {
     gallery: "गैलरी",
     useGoogle: "Google फ़ोटो इस्तेमाल करें",
   },
+  tabs: {
+    create: "सूची बनाएँ",
+    lists: "सूचियाँ",
+  },
+
+  create: {
+    empty:
+      "नई सूची शुरू करने के लिए नीचे लिखें। उसका नाम पहले आइटम से रखा जाएगा, आप बाद में बदल सकते हैं।",
+    startNew: "नई सूची शुरू करें",
+    untitled: "बिना नाम की सूची",
+  },
+
   home: {
     cancelSelection: "चयन रद्द करें",
     deleteSelected: (n) => `चुनी गई ${n} ${n === 1 ? "सूची" : "सूचियाँ"} हटाएँ`,
@@ -131,7 +143,6 @@ export const hi: Strings = {
     closeSearch: "खोज बंद करें",
     searchList: "इस सूची में खोजें",
     searchPlaceholder: "खोजें…",
-    mediaHint: "मीडिया, लिंक और दस्तावेज़ खोलता है",
     mediaLabel: "मीडिया, लिंक और दस्तावेज़",
     noMatch: (query) => `“${query}” से मेल खाता कोई आइटम नहीं।`,
     empty: "अभी कोई आइटम नहीं। जोड़ने के लिए नीचे लिखें।",

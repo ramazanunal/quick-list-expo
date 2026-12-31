@@ -74,6 +74,18 @@ export const es: Strings = {
     gallery: "Galería",
     useGoogle: "Usar foto de Google",
   },
+  tabs: {
+    create: "Crear lista",
+    lists: "Listas",
+  },
+
+  create: {
+    empty:
+      "Escribe abajo para empezar una lista nueva. Toma el nombre del primer elemento y puedes cambiarlo después.",
+    startNew: "Empezar una lista nueva",
+    untitled: "Lista sin título",
+  },
+
   home: {
     cancelSelection: "Cancelar selección",
     deleteSelected: (n) =>
@@ -135,7 +147,6 @@ export const es: Strings = {
     closeSearch: "Cerrar búsqueda",
     searchList: "Buscar en esta lista",
     searchPlaceholder: "Buscar…",
-    mediaHint: "Abre archivos, enlaces y documentos",
     mediaLabel: "Archivos, enlaces y documentos",
     noMatch: (query) => `Ningún elemento coincide con «${query}».`,
     empty: "Aún no hay elementos. Escribe abajo para añadir uno.",

@@ -47,6 +47,28 @@ function normalizeUrl(raw: string) {
   return raw.toLowerCase().startsWith("www.") ? `https://${raw}` : raw;
 }
 
+/**
+ * A link as it reads in a bubble: without "https://" and "www.", with "%20"
+ * and the like decoded, and cut short with "…" when it's long.
+ */
+export function shortUrl(url: string, max = 40) {
+  let text = url.replace(/^https?:\/\//i, "").replace(/^www\./i, "");
+  try {
+    text = decodeURI(text);
+  } catch {
+    // Badly encoded: show it as it is.
+  }
+  text = text.replace(/\/$/, "");
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+/** Text with every link in it shortened, as with shortUrl. */
+export function shortenLinks(text: string) {
+  return splitLinks(text)
+    .map((part) => (part.url ? shortUrl(part.text) : part.text))
+    .join("");
+}
+
 /** Splits text into plain parts and link parts. */
 export function splitLinks(text: string): TextPart[] {
   const parts: TextPart[] = [];

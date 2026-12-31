@@ -81,6 +81,18 @@ export const pl: Strings = {
     gallery: "Galeria",
     useGoogle: "Użyj zdjęcia z Google",
   },
+  tabs: {
+    create: "Utwórz listę",
+    lists: "Listy",
+  },
+
+  create: {
+    empty:
+      "Napisz poniżej, aby zacząć nową listę. Otrzyma nazwę od pierwszego elementu, możesz ją później zmienić.",
+    startNew: "Zacznij nową listę",
+    untitled: "Lista bez tytułu",
+  },
+
   home: {
     cancelSelection: "Anuluj zaznaczenie",
     deleteSelected: (n) =>
@@ -140,7 +152,6 @@ export const pl: Strings = {
     closeSearch: "Zamknij wyszukiwanie",
     searchList: "Szukaj na tej liście",
     searchPlaceholder: "Szukaj…",
-    mediaHint: "Otwiera multimedia, linki i dokumenty",
     mediaLabel: "Multimedia, linki i dokumenty",
     noMatch: (query) => `Brak elementów pasujących do „${query}”.`,
     empty: "Brak elementów. Wpisz coś poniżej, aby dodać.",

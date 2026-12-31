@@ -42,7 +42,7 @@ function RootNavigator() {
           <AppFrame signedIn={!!user}>
             <Stack screenOptions={{ headerShown: false }}>
               <Stack.Protected guard={!!user}>
-                <Stack.Screen name="index" />
+                <Stack.Screen name="(tabs)" />
                 <Stack.Screen name="lists/[id]/index" />
                 <Stack.Screen name="lists/[id]/media" />
                 <Stack.Screen name="calendar" />

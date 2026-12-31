@@ -21,7 +21,7 @@ import { useListItems } from "@/data/lists-store";
 import type { Attachment, ListEntry } from "@/data/todo-lists";
 import { formatBytes, formatDuration } from "@/lib/attachments";
 import { useDateFormatter } from "@/lib/date-format";
-import { firstUrl, hostname } from "@/lib/links";
+import { firstUrl, hostname, shortenLinks, shortUrl } from "@/lib/links";
 import { useStrings } from "@/lib/i18n";
 import { deviceUri, openAttachment } from "@/lib/open-file";
 import { DownloadButton } from "@/components/chat/download-button";
@@ -277,7 +277,7 @@ export default function ListMediaPage() {
                   numberOfLines={2}
                   style={[styles.title, { color: colors.headerText }]}
                 >
-                  {item.link?.title || item.text || url}
+                  {item.link?.title || shortenLinks(item.text) || shortUrl(url)}
                 </Text>
                 <Text
                   numberOfLines={1}

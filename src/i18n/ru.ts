@@ -81,6 +81,18 @@ export const ru: Strings = {
     gallery: "Галерея",
     useGoogle: "Фото из Google",
   },
+  tabs: {
+    create: "Создать список",
+    lists: "Списки",
+  },
+
+  create: {
+    empty:
+      "Напишите ниже, чтобы начать новый список. Он получит название по первому пункту, позже его можно изменить.",
+    startNew: "Начать новый список",
+    untitled: "Список без названия",
+  },
+
   home: {
     cancelSelection: "Отменить выбор",
     deleteSelected: (n) =>
@@ -140,7 +152,6 @@ export const ru: Strings = {
     closeSearch: "Закрыть поиск",
     searchList: "Поиск по списку",
     searchPlaceholder: "Поиск…",
-    mediaHint: "Открывает медиа, ссылки и документы",
     mediaLabel: "Медиа, ссылки и документы",
     noMatch: (query) => `Нет пунктов по запросу «${query}».`,
     empty: "Пунктов пока нет. Напишите внизу, чтобы добавить.",

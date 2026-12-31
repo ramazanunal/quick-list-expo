@@ -68,6 +68,18 @@ export const ja: Strings = {
     gallery: "ギャラリー",
     useGoogle: "Google の写真を使用",
   },
+  tabs: {
+    create: "リストを作成",
+    lists: "リスト",
+  },
+
+  create: {
+    empty:
+      "下に入力して新しいリストを始めましょう。名前は最初の項目から付き、あとで変更できます。",
+    startNew: "新しいリストを始める",
+    untitled: "無題のリスト",
+  },
+
   home: {
     cancelSelection: "選択を解除",
     deleteSelected: (n) => `選択した ${n} 件のリストを削除`,
@@ -124,7 +136,6 @@ export const ja: Strings = {
     closeSearch: "検索を閉じる",
     searchList: "このリストを検索",
     searchPlaceholder: "検索…",
-    mediaHint: "メディア、リンク、ドキュメントを開きます",
     mediaLabel: "メディア、リンク、ドキュメント",
     noMatch: (query) => `「${query}」に一致する項目はありません。`,
     empty: "項目はまだありません。下に入力して追加しましょう。",

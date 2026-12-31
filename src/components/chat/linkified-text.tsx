@@ -2,21 +2,24 @@ import { useMemo } from "react";
 import { StyleSheet, Text, type StyleProp, type TextStyle } from "react-native";
 
 import { openLink } from "@/components/chat/open-link";
-import { splitLinks } from "@/lib/links";
+import { shortUrl, splitLinks } from "@/lib/links";
 
 type LinkifiedTextProps = {
   text: string;
   style?: StyleProp<TextStyle>;
+  /** Color for links, e.g. the theme's link color. */
+  linkColor?: string;
   /** When true (e.g. while selecting), links don't open on tap. */
   disabled?: boolean;
   onPress?: () => void;
   onLongPress?: () => void;
 };
 
-/** Text where URLs are underlined and open on tap. */
+/** Text where URLs show short, in the link color, and open on tap. */
 export function LinkifiedText({
   text,
   style,
+  linkColor,
   disabled,
   onPress,
   onLongPress,
@@ -30,12 +33,12 @@ export function LinkifiedText({
           <Text
             key={index}
             accessibilityRole="link"
+            accessibilityLabel={part.url}
             onPress={() => (disabled ? onPress?.() : openLink(part.url!))}
             onLongPress={onLongPress}
-            // Same color as the text around it, just underlined.
-            style={styles.link}
+            style={[styles.link, linkColor ? { color: linkColor } : null]}
           >
-            {part.text}
+            {shortUrl(part.text)}
           </Text>
         ) : (
           part.text
@@ -46,5 +49,5 @@ export function LinkifiedText({
 }
 
 const styles = StyleSheet.create({
-  link: { textDecorationLine: "underline" },
+  link: { fontWeight: "500" },
 });

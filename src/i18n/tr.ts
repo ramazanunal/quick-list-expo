@@ -75,6 +75,18 @@ export const tr: Strings = {
     useGoogle: "Google fotoğrafını kullan",
   },
 
+  tabs: {
+    create: "Liste oluştur",
+    lists: "Listeler",
+  },
+
+  create: {
+    empty:
+      "Yeni bir liste başlatmak için aşağıya yazın. Liste ilk öğenin adını alır, sonra değiştirebilirsiniz.",
+    startNew: "Yeni liste başlat",
+    untitled: "Adsız liste",
+  },
+
   home: {
     cancelSelection: "Seçimi iptal et",
     deleteSelected: (n: number) => `Seçili ${n} listeyi sil`,
@@ -130,7 +142,6 @@ export const tr: Strings = {
     closeSearch: "Aramayı kapat",
     searchList: "Bu listede ara",
     searchPlaceholder: "Ara…",
-    mediaHint: "Medya, bağlantı ve belgeleri açar",
     mediaLabel: "Medya, bağlantılar ve belgeler",
     noMatch: (query: string) => `“${query}” ile eşleşen öğe yok.`,
     empty: "Henüz öğe yok. Eklemek için aşağıya yazın.",
