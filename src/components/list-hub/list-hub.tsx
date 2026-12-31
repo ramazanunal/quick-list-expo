@@ -11,10 +11,7 @@ import {
   Text,
   View,
 } from "react-native";
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { VerifyEmailBar } from "@/components/auth/verify-email";
 import { GroupEditor } from "@/components/list-hub/group-editor";
@@ -30,6 +27,7 @@ import type { TodoList } from "@/data/todo-lists";
 import { reminderData } from "@/lib/reminders";
 import { groupLabel } from "@/lib/group-name";
 import { useStrings } from "@/lib/i18n";
+import { useWideLayout } from "@/lib/wide-layout";
 
 /** The web has no notifications to tap; Expo's hook throws there. */
 const useLastNotificationResponse =
@@ -48,14 +46,21 @@ type DialogState<T> = { open: boolean; value: T };
  * phones, and the left sidebar of the wide web layout, where `activeListId`
  * marks the list open on the right.
  */
-export function ListHub({ activeListId }: { activeListId?: string }) {
+export function ListHub({
+  activeListId,
+  creatingActive = false,
+}: {
+  activeListId?: string;
+  /** The Create list page is open on the right (wide web). */
+  creatingActive?: boolean;
+}) {
   const colors = useWhatsAppColors();
+  const wide = useWideLayout();
   const t = useStrings();
   const { ready, lists, groups, deleteGroup, deleteLists } = useLists();
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState(ALL_GROUP);
   const [editor, setEditor] = useState<EditorState>({ visible: false });
-  const [creatorVisible, setCreatorVisible] = useState(false);
   // The list being edited; kept while the form closes.
   const [editing, setEditing] = useState<DialogState<TodoList | undefined>>({
     open: false,
@@ -73,7 +78,6 @@ export function ListHub({ activeListId }: { activeListId?: string }) {
   });
   const askToConfirm = (value: ConfirmTarget) =>
     setConfirm({ open: true, value });
-  const insets = useSafeAreaInsets();
 
   // Tapping an event reminder opens its list, also when it launched the app.
   const notificationResponse = useLastNotificationResponse();
@@ -222,6 +226,46 @@ export function ListHub({ activeListId }: { activeListId?: string }) {
 
         {!selecting && <VerifyEmailBar />}
 
+        {/* Wide web sidebar: start a list, like Claude's "New chat". */}
+        {wide && !selecting && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: creatingActive }}
+            onPress={() =>
+              // A new `fresh` value starts over even when already there.
+              router.navigate(`/?fresh=${Date.now()}` as Href)
+            }
+            style={({ pressed, hovered }) => [
+              styles.newList,
+              {
+                backgroundColor: creatingActive
+                  ? colors.chipSelected
+                  : pressed || hovered
+                    ? colors.pressed
+                    : "transparent",
+              },
+            ]}
+          >
+            <Icon
+              name="newList"
+              size={22}
+              color={creatingActive ? colors.chipTextSelected : colors.icon}
+            />
+            <Text
+              style={[
+                styles.newListText,
+                {
+                  color: creatingActive
+                    ? colors.chipTextSelected
+                    : colors.headerText,
+                },
+              ]}
+            >
+              {t.home.newList}
+            </Text>
+          </Pressable>
+        )}
+
         <FlatList
           data={filteredLists}
           keyExtractor={(item) => item.id}
@@ -274,32 +318,6 @@ export function ListHub({ activeListId }: { activeListId?: string }) {
           }
         />
       </SafeAreaView>
-
-      {!selecting && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t.home.newList}
-          onPress={() => setCreatorVisible(true)}
-          style={({ pressed }) => [
-            styles.fab,
-            { backgroundColor: colors.accent, bottom: 20 + insets.bottom },
-            pressed && styles.fabPressed,
-          ]}
-        >
-          <Icon name="newList" size={26} color={colors.badgeText} />
-        </Pressable>
-      )}
-
-      <ListCreator
-        visible={creatorVisible}
-        initialGroup={selectedCategory}
-        onClose={() => setCreatorVisible(false)}
-        onCreated={(id) => {
-          setCreatorVisible(false);
-          setSearch("");
-          router.push({ pathname: "/lists/[id]", params: { id } });
-        }}
-      />
 
       <ListCreator
         visible={editing.open}
@@ -402,23 +420,19 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "600",
   },
-  listContent: {
-    // Leave room so the floating button doesn't cover the last row.
-    paddingBottom: 96,
-  },
-  fab: {
-    position: "absolute",
-    right: 16,
-    width: 56,
-    height: 56,
-    borderRadius: 16,
+  listContent: { paddingBottom: 16 },
+  newList: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    boxShadow: "0 3px 8px rgba(0, 0, 0, 0.2)",
+    gap: 12,
+    marginHorizontal: 12,
+    marginTop: 4,
+    marginBottom: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
   },
-  fabPressed: {
-    opacity: 0.85,
-  },
+  newListText: { fontSize: 16, fontWeight: "600" },
   emptyState: {
     alignItems: "center",
     paddingHorizontal: 24,

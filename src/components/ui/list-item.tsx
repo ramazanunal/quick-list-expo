@@ -9,6 +9,7 @@ import {
 import { useDateFormatter } from "@/lib/date-format";
 import type { TodoList } from "@/data/todo-lists";
 import { useStrings } from "@/lib/i18n";
+import { shortenLinks } from "@/lib/links";
 
 type ListItemProps = TodoList & {
   /** True while the home screen is in selection mode. */
@@ -109,7 +110,7 @@ export function ListItem({
                   },
                 ]}
               >
-                {list.preview || t.list.noItems}
+                {shortenLinks(list.preview) || t.list.noItems}
               </Text>
             </View>
           </View>

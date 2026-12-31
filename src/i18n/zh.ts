@@ -66,6 +66,17 @@ export const zh: Strings = {
     gallery: "图库",
     useGoogle: "使用 Google 头像",
   },
+  tabs: {
+    create: "创建列表",
+    lists: "列表",
+  },
+
+  create: {
+    empty: "在下方输入即可开始新列表。列表以第一项命名，之后可以改名。",
+    startNew: "开始新列表",
+    untitled: "未命名列表",
+  },
+
   home: {
     cancelSelection: "取消选择",
     deleteSelected: (n) => `删除所选的 ${n} 个清单`,
@@ -118,7 +129,6 @@ export const zh: Strings = {
     closeSearch: "关闭搜索",
     searchList: "在此清单中搜索",
     searchPlaceholder: "搜索…",
-    mediaHint: "打开媒体、链接和文档",
     mediaLabel: "媒体、链接和文档",
     noMatch: (query) => `没有与“${query}”匹配的项目。`,
     empty: "还没有项目。在下方输入即可添加。",

@@ -77,6 +77,18 @@ export const en = {
     useGoogle: "Use Google photo",
   },
 
+  tabs: {
+    create: "Create list",
+    lists: "Lists",
+  },
+
+  create: {
+    empty:
+      "Type below to start a new list. It's named after the first item, and you can rename it later.",
+    startNew: "Start a new list",
+    untitled: "Untitled list",
+  },
+
   home: {
     cancelSelection: "Cancel selection",
     deleteSelected: (n: number) =>
@@ -136,7 +148,6 @@ export const en = {
     closeSearch: "Close search",
     searchList: "Search this list",
     searchPlaceholder: "Search…",
-    mediaHint: "Opens media, links and docs",
     mediaLabel: "Media, links and docs",
     noMatch: (query: string) => `No items match “${query}”.`,
     empty: "No items yet. Type below to add one.",

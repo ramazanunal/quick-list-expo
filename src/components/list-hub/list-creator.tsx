@@ -16,7 +16,7 @@ import type { TodoList } from "@/data/todo-lists";
 import { groupLabel } from "@/lib/group-name";
 import { useStrings } from "@/lib/i18n";
 
-const ICONS = [
+export const ICONS = [
   { icon: "📝", background: "#E4F0FC" },
   { icon: "🛒", background: "#E5F4E9" },
   { icon: "🏡", background: "#F9E8E3" },

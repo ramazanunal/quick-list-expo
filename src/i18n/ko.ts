@@ -68,6 +68,18 @@ export const ko: Strings = {
     gallery: "갤러리",
     useGoogle: "Google 사진 사용",
   },
+  tabs: {
+    create: "목록 만들기",
+    lists: "목록",
+  },
+
+  create: {
+    empty:
+      "아래에 입력해 새 목록을 시작하세요. 첫 항목으로 이름이 정해지며 나중에 바꿀 수 있어요.",
+    startNew: "새 목록 시작",
+    untitled: "제목 없는 목록",
+  },
+
   home: {
     cancelSelection: "선택 취소",
     deleteSelected: (n) => `선택한 목록 ${n}개 삭제`,
@@ -122,7 +134,6 @@ export const ko: Strings = {
     closeSearch: "검색 닫기",
     searchList: "이 목록에서 검색",
     searchPlaceholder: "검색…",
-    mediaHint: "미디어, 링크, 문서를 엽니다",
     mediaLabel: "미디어, 링크, 문서",
     noMatch: (query) => `“${query}”와(과) 일치하는 항목이 없습니다.`,
     empty: "아직 항목이 없습니다. 아래에 입력해 추가하세요.",
