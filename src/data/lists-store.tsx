@@ -55,6 +55,7 @@ import { fetchLinkPreview, firstUrl } from "@/lib/links";
 import { syncReminders, type Reminder } from "@/lib/reminders";
 import { occurrences, type Repeat } from "@/lib/repeat";
 import { groupLabel } from "@/lib/group-name";
+import { keepOnDevice, removeDownloadedCopy } from "@/lib/open-file";
 import { getStrings } from "@/lib/i18n";
 
 export const ALL_GROUP = "All";
@@ -860,6 +861,8 @@ export function ListsProvider({ children }: { children: ReactNode }) {
     )
       .then((attachment) => {
         addAttachmentItem(owner, upload.listId, attachment);
+        // Keep what was sent on the phone too, like WhatsApp's Sent folders.
+        keepOnDevice(attachment, upload.file.uri);
         setUploads((current) => current.filter((u) => u.id !== upload.id));
       })
       .catch((error) => {
@@ -920,6 +923,7 @@ function addAttachmentItem(
 function deleteFilesOf(attachments: (Attachment | undefined)[]) {
   for (const attachment of attachments) {
     if (!attachment?.path) continue;
+    removeDownloadedCopy(attachment);
     deleteAttachmentFile(attachment.path).catch((error) =>
       console.warn("Failed to delete attachment file", error),
     );

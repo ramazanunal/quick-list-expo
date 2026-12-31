@@ -5,6 +5,7 @@ import type { Attachment, AttachmentKind } from "@/data/todo-lists";
 import { verifiedIdToken } from "@/lib/email-verification";
 import { auth } from "@/lib/firebase-auth";
 import { getStrings } from "@/lib/i18n";
+import { sendFile } from "@/lib/upload-file";
 
 /** A file chosen on this device, before it is uploaded. */
 export type PickedFile = {
@@ -124,7 +125,7 @@ async function shrinkPhoto(
     kind: "image",
     uri: saved.uri,
     name: `photo-${Date.now()}.jpg`,
-    size: 0, // Filled in from the blob when uploading.
+    size: 0, // Filled in from the server's reply after uploading.
     mimeType: "image/jpeg",
     width: saved.width,
     height: saved.height,
@@ -180,50 +181,35 @@ export async function uploadAttachment(
   if (!user) throw new Error("Not signed in");
   if (!user.emailVerified) throw new EmailNotVerifiedError();
 
-  const blob = await (await fetch(file.uri)).blob();
-  if (blob.size > MAX_UPLOAD_BYTES) {
+  // The size the picker reported (the Worker checks too, for any it missed).
+  if (file.size > MAX_UPLOAD_BYTES) {
     throw new Error(getStrings().list.tooLarge(file.name));
   }
 
   const query = `listId=${encodeURIComponent(listId)}&name=${encodeURIComponent(file.name)}`;
-  const url = filesUrl(`/upload?${query}`);
-  const authorization = `Bearer ${await verifiedIdToken(user)}`;
-
-  let result: { key: string; url: string; size: number };
-  try {
-    // XMLHttpRequest, unlike fetch, reports upload progress.
-    result = await new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open("PUT", url);
-      xhr.setRequestHeader("Authorization", authorization);
-      xhr.setRequestHeader("Content-Type", file.mimeType);
-      xhr.upload.onprogress = (event) => {
-        if (event.lengthComputable) onProgress(event.loaded / event.total);
-      };
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          resolve(JSON.parse(xhr.responseText));
-        } else if (xhr.status === 403) {
-          reject(new EmailNotVerifiedError());
-        } else {
-          reject(new Error(errorMessage(xhr.responseText, "Upload failed")));
-        }
-      };
-      xhr.onerror = () =>
-        reject(new Error("Upload failed. Check your connection."));
-      xhr.send(blob);
-    });
-  } finally {
-    // React Native blobs hold native memory until closed.
-    (blob as Blob & { close?: () => void }).close?.();
+  const response = await sendFile({
+    url: filesUrl(`/upload?${query}`),
+    uri: file.uri,
+    mimeType: file.mimeType,
+    authorization: `Bearer ${await verifiedIdToken(user)}`,
+    onProgress,
+  });
+  if (response.status === 403) throw new EmailNotVerifiedError();
+  if (response.status < 200 || response.status >= 300) {
+    throw new Error(errorMessage(response.body, "Upload failed"));
   }
+  const result = JSON.parse(response.body) as {
+    key: string;
+    url: string;
+    size: number;
+  };
 
   const attachment: Attachment = {
     kind: file.kind,
     url: result.url,
     path: result.key,
     name: file.name,
-    size: result.size || file.size || blob.size,
+    size: result.size || file.size,
     mimeType: file.mimeType,
   };
   // Firestore rejects undefined values, so only add fields that are set.

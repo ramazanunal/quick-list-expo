@@ -1,0 +1,15 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- Lets other apps (PDF viewers and so on) open the files saved under
+         Android/media/<app>/. -->
+    <provider
+      android:name="expo.modules.mediastorage.MediaStorageFileProvider"
+      android:authorities="${applicationId}.mediastorage"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/media_storage_paths" />
+    </provider>
+  </application>
+</manifest>
