@@ -1,6 +1,7 @@
 /**
  * App-wide color styles (Settings → Theme). Each one overrides the default
- * WhatsApp palette in light and dark mode; Classic overrides nothing.
+ * WhatsApp palette in light and dark mode; Green (id "classic") is that
+ * palette, so it overrides nothing. The first one is the default.
  * Keys match WhatsAppColors in constants/whatsapp.ts.
  */
 export type StylePalette = Partial<{
@@ -33,7 +34,47 @@ export type AppStyle = {
 };
 
 export const APP_STYLES: AppStyle[] = [
-  { id: "classic", name: "Classic", light: {}, dark: {} },
+  {
+    id: "lavender",
+    name: "Lavender",
+    light: {
+      accent: "#7B57C7",
+      icon: "#7B57C7",
+      headerIcon: "#4A2E8A",
+      header: "#FBF9FE",
+      inputBar: "#F2EEF9",
+      search: "#F2EEF9",
+      chip: "#F2EEF9",
+      chipSelected: "#E6DCFA",
+      chipTextSelected: "#4A2E8A",
+      pressed: "#F4F0FB",
+      selectedRow: "rgba(123, 87, 199, 0.14)",
+      wallpaper: "#ECE6F5",
+      bubble: "#DCCEF7",
+      bubbleText: "#23163D",
+    },
+    dark: {
+      accent: "#A98BEA",
+      icon: "#A98BEA",
+      headerIcon: "#E6DCFA",
+      header: "#1F182C",
+      background: "#15101F",
+      inputBar: "#15101F",
+      input: "#1F182C",
+      search: "#1F182C",
+      chip: "#1F182C",
+      chipSelected: "#33265A",
+      chipTextSelected: "#E6DCFA",
+      divider: "#2A2238",
+      pressed: "#1F182C",
+      selectedRow: "rgba(169, 139, 234, 0.18)",
+      badgeText: "#15101F",
+      wallpaper: "#15101F",
+      bubble: "#4B3A78",
+      bubbleText: "#EEE8FA",
+    },
+  },
+  { id: "classic", name: "Green", light: {}, dark: {} },
   {
     id: "ocean",
     name: "Ocean",
@@ -116,46 +157,6 @@ export const APP_STYLES: AppStyle[] = [
     },
   },
   {
-    id: "lavender",
-    name: "Lavender",
-    light: {
-      accent: "#7B57C7",
-      icon: "#7B57C7",
-      headerIcon: "#4A2E8A",
-      header: "#FBF9FE",
-      inputBar: "#F2EEF9",
-      search: "#F2EEF9",
-      chip: "#F2EEF9",
-      chipSelected: "#E6DCFA",
-      chipTextSelected: "#4A2E8A",
-      pressed: "#F4F0FB",
-      selectedRow: "rgba(123, 87, 199, 0.14)",
-      wallpaper: "#ECE6F5",
-      bubble: "#DCCEF7",
-      bubbleText: "#23163D",
-    },
-    dark: {
-      accent: "#A98BEA",
-      icon: "#A98BEA",
-      headerIcon: "#E6DCFA",
-      header: "#1F182C",
-      background: "#15101F",
-      inputBar: "#15101F",
-      input: "#1F182C",
-      search: "#1F182C",
-      chip: "#1F182C",
-      chipSelected: "#33265A",
-      chipTextSelected: "#E6DCFA",
-      divider: "#2A2238",
-      pressed: "#1F182C",
-      selectedRow: "rgba(169, 139, 234, 0.18)",
-      badgeText: "#15101F",
-      wallpaper: "#15101F",
-      bubble: "#4B3A78",
-      bubbleText: "#EEE8FA",
-    },
-  },
-  {
     id: "graphite",
     name: "Graphite",
     light: {
@@ -195,6 +196,9 @@ export const APP_STYLES: AppStyle[] = [
   },
 ];
 
+/** The style of new accounts and the sign-in page, and what Reset goes back to. */
+export const DEFAULT_STYLE = APP_STYLES[0].id;
+
 /**
  * A style the user made (Settings → Theme → Create): a name and four
  * colors. The rest of its light and dark palettes are worked out from them.
@@ -209,11 +213,6 @@ export type StyleColors = {
 export type CustomStyle = StyleColors & {
   id: string;
   name: string;
-  /**
-   * The user's own dark mode colors. Left out (never undefined: Firestore
-   * rejects that) to work dark mode out from the light colors.
-   */
-  dark?: StyleColors;
 };
 
 export const CUSTOM_PREFIX = "custom-";
@@ -302,15 +301,6 @@ export function buildCustomStyle(style: CustomStyle): AppStyle {
     bubbleText,
   };
 
-  if (style.dark) {
-    return {
-      id: style.id,
-      name: style.name,
-      light,
-      dark: darkPalette(style.dark),
-    };
-  }
-
   // Dark: deep versions of the wallpaper, so light text stays readable.
   const shade = (amount: number) => mix(wallpaper, DARK_BASE, amount);
   const darkAccent =
@@ -340,45 +330,6 @@ export function buildCustomStyle(style: CustomStyle): AppStyle {
   };
 
   return { id: style.id, name: style.name, light, dark };
-}
-
-/** Dark palette from colors the user chose for dark mode, used as chosen. */
-function darkPalette(colors: StyleColors): StylePalette {
-  const { accent, wallpaper, bubble, bubbleText } = colors;
-  // Pages and headers stay dark whatever the wallpaper, for light text.
-  const shade = (amount: number) => mix(wallpaper, DARK_BASE, amount);
-  return {
-    accent,
-    icon: accent,
-    headerIcon: mix(accent, WHITE, 0.8),
-    header: shade(0.78),
-    background: shade(0.88),
-    inputBar: shade(0.9),
-    input: shade(0.78),
-    search: shade(0.78),
-    chip: shade(0.78),
-    chipSelected: mix(accent, DARK_BASE, 0.6),
-    chipTextSelected: mix(accent, WHITE, 0.8),
-    divider: shade(0.72),
-    pressed: shade(0.75),
-    selectedRow: rgba(accent, 0.2),
-    tickDone: accent,
-    badgeText: isLightColor(accent) ? DARK_BASE : WHITE,
-    wallpaper,
-    bubble,
-    bubbleText,
-  };
-}
-
-/** The four colors dark mode works out by itself, as a starting point. */
-export function autoDarkColors(style: CustomStyle): StyleColors {
-  const { dark } = buildCustomStyle({ ...style, dark: undefined });
-  return {
-    accent: dark.accent!,
-    wallpaper: dark.wallpaper!,
-    bubble: dark.bubble!,
-    bubbleText: dark.bubbleText!,
-  };
 }
 
 export type FontSizeSetting = "small" | "medium" | "large";

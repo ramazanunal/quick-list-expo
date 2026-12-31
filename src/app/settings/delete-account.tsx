@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
@@ -17,6 +16,7 @@ import {
 import { Icon } from "@/components/ui/icon";
 import { useWhatsAppColors } from "@/constants/whatsapp";
 import { useLists } from "@/data/lists-store";
+import { Alert } from "@/lib/alert";
 import { deleteAccount, reauthenticateWithPassword } from "@/lib/account";
 import { useAuth } from "@/lib/auth-provider";
 import { emailAuthErrorMessage } from "@/lib/email-auth";

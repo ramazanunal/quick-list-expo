@@ -59,7 +59,16 @@ const ICONS = {
   vibrate: { ios: "iphone.radiowaves.left.and.right", android: "vibration" },
   copy: { ios: "doc.on.doc", android: "content_copy" },
   share: { ios: "square.and.arrow.up", android: "share" },
+  download: { ios: "square.and.arrow.down", android: "download" },
   retry: { ios: "arrow.clockwise", android: "refresh" },
+  replay: { ios: "arrow.counterclockwise", android: "replay" },
+  back10: { ios: "gobackward.10", android: "replay_10" },
+  forward10: { ios: "goforward.10", android: "forward_10" },
+  muted: { ios: "speaker.slash.fill", android: "volume_off" },
+  fullscreen: {
+    ios: "arrow.up.left.and.arrow.down.right",
+    android: "fullscreen",
+  },
   eye: { ios: "eye", android: "visibility" },
   eyeSlash: { ios: "eye.slash", android: "visibility_off" },
 } satisfies Record<string, { ios: SFSymbol; android: AndroidSymbol }>;

@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.mediastorage'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.mediastorage"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+}
+
+dependencies {
+  // FileProvider, to hand saved files to other apps.
+  implementation "androidx.core:core:1.13.1"
+}

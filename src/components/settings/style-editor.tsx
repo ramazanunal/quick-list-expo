@@ -15,13 +15,11 @@ import {
 
 import { ColorPickerDialog } from "@/components/settings/color-picker-dialog";
 import {
-  autoDarkColors,
   buildCustomStyle,
   newCustomStyleId,
   type CustomStyle,
 } from "@/constants/app-styles";
 import { useWhatsAppColors, WhatsAppColors } from "@/constants/whatsapp";
-import { ThemedSwitch } from "@/components/ui/themed-switch";
 import { Icon } from "@/components/ui/icon";
 import {
   discardImageFile,
@@ -79,31 +77,8 @@ function EditorForm({
       },
   );
   const [picking, setPicking] = useState<ColorKey | null>(null);
-  // Which mode's colors are being edited (dark only once customized).
-  const [tab, setTab] = useState<"light" | "dark">(
-    editing?.dark && mode === "dark" ? "dark" : "light",
-  );
-  const editingDark = tab === "dark" && !!draft.dark;
-  const palette = editingDark && draft.dark ? draft.dark : draft;
-
   const setColor = (key: ColorKey, color: string) =>
-    setDraft((current) =>
-      editingDark && current.dark
-        ? { ...current, dark: { ...current.dark, [key]: color } }
-        : { ...current, [key]: color },
-    );
-
-  const toggleDark = (on: boolean) => {
-    if (on) {
-      // Start from what dark mode would look like on its own.
-      setDraft((current) => ({ ...current, dark: autoDarkColors(current) }));
-      setTab("dark");
-    } else {
-      // Leave the key out: Firestore doesn't take undefined values.
-      setDraft(({ dark: _dark, ...rest }) => rest);
-      setTab("light");
-    }
-  };
+    setDraft((current) => ({ ...current, [key]: color }));
 
   // The style's wallpaper photo (kept on this device only).
   const savedImage = useStyleImages()[draft.id] ?? null;
@@ -137,12 +112,8 @@ function EditorForm({
     setImage(null);
   };
 
-  // Preview the mode being edited, or the phone's mode if dark is automatic.
-  const previewMode = draft.dark ? tab : mode;
-  const look = {
-    ...WhatsAppColors[previewMode],
-    ...buildCustomStyle(draft)[previewMode],
-  };
+  // Shown as it will look on this phone now (light or dark).
+  const look = { ...WhatsAppColors[mode], ...buildCustomStyle(draft)[mode] };
   const name = draft.name.trim();
 
   const rows: { key: ColorKey; label: string }[] = [
@@ -192,43 +163,6 @@ function EditorForm({
               />
             </View>
 
-            {draft.dark && (
-              <View accessibilityRole="tablist" style={styles.tabs}>
-                {(["light", "dark"] as const).map((value) => {
-                  const active = tab === value;
-                  return (
-                    <Pressable
-                      key={value}
-                      accessibilityRole="tab"
-                      accessibilityState={{ selected: active }}
-                      onPress={() => setTab(value)}
-                      style={[
-                        styles.tab,
-                        {
-                          backgroundColor: active
-                            ? colors.chipSelected
-                            : colors.chip,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.tabText,
-                          {
-                            color: active
-                              ? colors.chipTextSelected
-                              : colors.chipText,
-                          },
-                        ]}
-                      >
-                        {t.themeMode[value]}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            )}
-
             {/* What lists and the app look like with this style. */}
             <View
               accessibilityLabel={t.theme.preview}
@@ -277,7 +211,7 @@ function EditorForm({
               <Fragment key={key}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`${label}: ${palette[key]}`}
+                  accessibilityLabel={`${label}: ${draft[key]}`}
                   onPress={() => setPicking(key)}
                   style={({ pressed }) => [
                     styles.colorRow,
@@ -288,7 +222,7 @@ function EditorForm({
                     style={[
                       styles.colorDot,
                       {
-                        backgroundColor: palette[key],
+                        backgroundColor: draft[key],
                         borderColor: colors.divider,
                       },
                     ]}
@@ -299,10 +233,10 @@ function EditorForm({
                     {label}
                   </Text>
                   <Text style={[styles.colorHex, { color: colors.subText }]}>
-                    {palette[key].toUpperCase()}
+                    {draft[key].toUpperCase()}
                   </Text>
                 </Pressable>
-                {key === "wallpaper" && !editingDark && (
+                {key === "wallpaper" && (
                   <View style={styles.photoRow}>
                     <Pressable
                       accessibilityRole="button"
@@ -363,22 +297,6 @@ function EditorForm({
                 : t.theme.darkNote}
             </Text>
 
-            <View style={styles.darkRow}>
-              <View style={styles.darkText}>
-                <Text style={[styles.colorLabel, { color: colors.headerText }]}>
-                  {t.theme.customDark}
-                </Text>
-                <Text style={[styles.darkHint, { color: colors.subText }]}>
-                  {draft.dark ? t.theme.customDarkOn : t.theme.customDarkOff}
-                </Text>
-              </View>
-              <ThemedSwitch
-                value={!!draft.dark}
-                onValueChange={toggleDark}
-                accessibilityLabel={t.theme.customDark}
-              />
-            </View>
-
             <View style={styles.actions}>
               {editing && (
                 <Pressable
@@ -429,7 +347,7 @@ function EditorForm({
       <ColorPickerDialog
         visible={picking !== null}
         title={rows.find((row) => row.key === picking)?.label ?? ""}
-        initialColor={picking ? palette[picking] : "#000000"}
+        initialColor={picking ? draft[picking] : "#000000"}
         onSave={(color) => {
           if (picking) setColor(picking, color);
         }}
@@ -504,17 +422,6 @@ const styles = StyleSheet.create({
   },
   colorLabel: { flex: 1, fontSize: 16 },
   colorHex: { fontSize: 13, fontVariant: ["tabular-nums"] },
-  tabs: { flexDirection: "row", gap: 8, marginBottom: 10 },
-  tab: { paddingHorizontal: 16, paddingVertical: 7, borderRadius: 16 },
-  tabText: { fontSize: 14, fontWeight: "500" },
-  darkRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    marginTop: 16,
-  },
-  darkText: { flex: 1 },
-  darkHint: { fontSize: 12, lineHeight: 17, marginTop: 2 },
   note: { fontSize: 12, lineHeight: 17, marginTop: 8 },
   actions: {
     flexDirection: "row",

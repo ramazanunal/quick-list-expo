@@ -1,6 +1,5 @@
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { Image } from "expo-image";
-import * as WebBrowser from "expo-web-browser";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -10,12 +9,21 @@ import {
   View,
 } from "react-native";
 
+import { DownloadButton } from "@/components/chat/download-button";
+import { VideoThumbnailView } from "@/components/chat/video-thumbnail";
 import { Icon } from "@/components/ui/icon";
 import { useWhatsAppColors } from "@/constants/whatsapp";
 import { useChatColors } from "@/lib/chat-theme";
 import type { Attachment } from "@/data/todo-lists";
+import { Alert } from "@/lib/alert";
 import { formatBytes, formatDuration } from "@/lib/attachments";
 import { useStrings } from "@/lib/i18n";
+import {
+  deviceUri,
+  keepOnDevice,
+  openAttachment,
+  useDeviceUri,
+} from "@/lib/open-file";
 
 /** Width of media inside a bubble, like WhatsApp's fixed-size photos. */
 export const MEDIA_WIDTH = 250;
@@ -52,6 +60,7 @@ function MediaPreview({
   const aspectRatio = Math.max(width / height, 0.6);
   const isVideo = attachment.kind === "video";
   const t = useStrings();
+  const source = useDeviceUri(attachment);
 
   return (
     <Pressable
@@ -64,10 +73,12 @@ function MediaPreview({
       style={[styles.media, { aspectRatio }]}
     >
       {isVideo ? (
-        <View style={[StyleSheet.absoluteFill, styles.videoBackground]} />
+        <View style={[StyleSheet.absoluteFill, styles.videoBackground]}>
+          <VideoThumbnailView attachment={attachment} />
+        </View>
       ) : (
         <Image
-          source={attachment.url}
+          source={source}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           transition={150}
@@ -79,6 +90,8 @@ function MediaPreview({
           <View style={styles.playCircle}>
             <Icon name="play" size={30} color="#FFFFFF" />
           </View>
+          {/* A soft dark fade so the duration reads on bright videos. */}
+          <View pointerEvents="none" style={styles.videoShade} />
           <View style={styles.videoMeta}>
             <Icon name="video" size={16} color="#FFFFFF" />
             {attachment.durationMs ? (
@@ -117,12 +130,17 @@ function AudioAttachment({ attachment, disabled }: AttachmentViewProps) {
     }
   }, [status.didJustFinish, player]);
 
-  /** Loads the file on first use; the speed is reapplied after loading. */
+  /**
+   * Loads the file on first use, from the phone if it's saved there (and
+   * saves it for next time); the speed is reapplied after loading.
+   */
   const load = () => {
     if (loadedUrl.current === attachment.url) return;
-    player.replace({ uri: attachment.url });
+    const saved = deviceUri(attachment);
+    player.replace({ uri: saved ?? attachment.url });
     player.setPlaybackRate(speed, "high");
     loadedUrl.current = attachment.url;
+    if (!saved) keepOnDevice(attachment);
   };
 
   const toggle = () => {
@@ -247,7 +265,10 @@ function AudioAttachment({ attachment, disabled }: AttachmentViewProps) {
   );
 }
 
-/** Document card: icon, name and size; tapping it opens the file. */
+/**
+ * Document card: icon, name and size. Tapping it downloads the file to the
+ * phone (the first time) and opens it in another app.
+ */
 function FileAttachment({
   attachment,
   disabled,
@@ -257,34 +278,58 @@ function FileAttachment({
   const t = useStrings();
   const chat = useChatColors();
   const extension = attachment.name.split(".").pop()?.toUpperCase() ?? "";
+  const [opening, setOpening] = useState(false);
+
+  const open = () => {
+    setOpening(true);
+    openAttachment(attachment)
+      .catch((error) => {
+        console.warn("Couldn't open the file", error);
+        Alert.alert(t.media.openFailed, t.common.tryAgain);
+      })
+      .finally(() => setOpening(false));
+  };
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t.media.open(attachment.name)}
-      disabled={disabled}
-      onPress={() => WebBrowser.openBrowserAsync(attachment.url)}
-      onLongPress={onLongPress}
-      delayLongPress={300}
-      style={[styles.file, { backgroundColor: colors.linkCard }]}
-    >
-      <View style={[styles.fileIcon, { backgroundColor: "#7F66FF" }]}>
-        <Icon name="file" size={22} color="#FFFFFF" />
-      </View>
-      <View style={styles.fileText}>
-        <Text
-          numberOfLines={2}
-          style={[styles.fileName, { color: chat.bubbleText }]}
-        >
-          {attachment.name}
-        </Text>
-        <Text style={[styles.fileMeta, { color: colors.subText }]}>
-          {[formatBytes(attachment.size), extension]
-            .filter(Boolean)
-            .join(" · ")}
-        </Text>
-      </View>
-    </Pressable>
+    <View style={[styles.file, { backgroundColor: colors.linkCard }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t.media.open(attachment.name)}
+        accessibilityState={{ busy: opening }}
+        disabled={disabled || opening}
+        onPress={open}
+        onLongPress={onLongPress}
+        delayLongPress={300}
+        style={styles.fileOpen}
+      >
+        <View style={[styles.fileIcon, { backgroundColor: "#7F66FF" }]}>
+          {opening ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Icon name="file" size={22} color="#FFFFFF" />
+          )}
+        </View>
+        <View style={styles.fileText}>
+          <Text
+            numberOfLines={2}
+            style={[styles.fileName, { color: chat.bubbleText }]}
+          >
+            {attachment.name}
+          </Text>
+          <Text style={[styles.fileMeta, { color: colors.subText }]}>
+            {[formatBytes(attachment.size), extension]
+              .filter(Boolean)
+              .join(" · ")}
+          </Text>
+        </View>
+      </Pressable>
+      {/* Beside the card's button, not inside it: no nested buttons. */}
+      <DownloadButton
+        attachment={attachment}
+        color={colors.subText}
+        disabled={disabled}
+      />
+    </View>
   );
 }
 
@@ -304,6 +349,15 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0, 0, 0, 0.45)",
     alignItems: "center",
     justifyContent: "center",
+  },
+  videoShade: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 56,
+    experimental_backgroundImage:
+      "linear-gradient(to top, rgba(0,0,0,0.55), rgba(0,0,0,0))",
   },
   videoMeta: {
     position: "absolute",
@@ -353,9 +407,16 @@ const styles = StyleSheet.create({
     width: MEDIA_WIDTH,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 4,
     padding: 10,
     borderRadius: 8,
+  },
+  fileOpen: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
   },
   fileIcon: {
     width: 40,

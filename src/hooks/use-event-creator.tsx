@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { Alert } from "react-native";
 
 import type { NewEvent } from "@/components/chat/event-dialog";
 import { ConfirmDialog } from "@/components/ui/dialogs";
 import { useLists } from "@/data/lists-store";
+import { Alert } from "@/lib/alert";
 import {
   addToPhoneCalendar,
   requestExactAlarms,

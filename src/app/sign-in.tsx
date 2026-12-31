@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
@@ -15,6 +14,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PasswordInput, PasswordRules } from "@/components/auth/password-input";
 import { useWhatsAppColors } from "@/constants/whatsapp";
+import { Alert } from "@/lib/alert";
 import {
   emailAuthErrorMessage,
   isStrongPassword,

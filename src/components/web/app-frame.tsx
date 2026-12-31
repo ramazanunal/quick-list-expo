@@ -13,35 +13,13 @@ import { mix } from "@/constants/app-styles";
 import { useWhatsAppColors } from "@/constants/whatsapp";
 import { useWideLayout } from "@/lib/wide-layout";
 
-/** Widest the app gets; wider windows show more backdrop on both sides. */
-const MAX_APP_WIDTH = 1400;
-/** Gap around the app: a share of the window width, within these limits. */
-const GAP = { min: 16, max: 56, share: 0.035 };
-const SIDEBAR = { min: 320, max: 420, share: 0.32 };
+const SIDEBAR = { min: 320, max: 480, share: 0.32 };
 
 /**
- * The app's box on wide web windows (null elsewhere), for pages shown over
- * everything, like the reminder alert, to match the app's size.
- */
-export function useAppFrameBox() {
-  const wide = useWideLayout();
-  const { width, height } = useWindowDimensions();
-  if (!wide) return null;
-  const gap = frameGap(width);
-  return {
-    width: Math.min(width - gap * 2, MAX_APP_WIDTH),
-    height: height - gap * 2,
-  };
-}
-
-function frameGap(width: number) {
-  return Math.round(Math.min(Math.max(width * GAP.share, GAP.min), GAP.max));
-}
-
-/**
- * WhatsApp Web's frame for wide web windows: the app centered over a
- * backdrop with an accent band along the top. Signed in, the lists stay in a
- * sidebar and the current page (a list, calendar, settings) fills the right.
+ * WhatsApp Web's layout for wide web windows. Signed in, the app fills the
+ * window: the lists stay in a sidebar and the current page (a list, calendar,
+ * settings) fills the right. Signed out, the sign-in page is a card over a
+ * backdrop with an accent band along the top.
  * Phones and narrow windows get `children` unchanged.
  */
 export function AppFrame({
@@ -61,62 +39,54 @@ export function AppFrame({
 
   if (!wide) return <>{children}</>;
 
-  const gap = frameGap(width);
-  const backdrop = mix(colors.background, "#000000", dark ? 0.35 : 0.12);
-  const appWidth = Math.min(width - gap * 2, MAX_APP_WIDTH);
+  if (!signedIn) {
+    const backdrop = mix(colors.background, "#000000", dark ? 0.35 : 0.12);
+    return (
+      <View style={[styles.backdrop, { backgroundColor: backdrop }]}>
+        {!dark && (
+          <View style={[styles.band, { backgroundColor: colors.accent }]} />
+        )}
+        <View style={[styles.card, { backgroundColor: colors.background }]}>
+          {children}
+        </View>
+      </View>
+    );
+  }
+
   const sidebar = Math.round(
-    Math.min(Math.max(appWidth * SIDEBAR.share, SIDEBAR.min), SIDEBAR.max),
+    Math.min(Math.max(width * SIDEBAR.share, SIDEBAR.min), SIDEBAR.max),
   );
   const activeListId = pathname.match(/^\/lists\/([^/]+)/)?.[1];
 
   return (
-    <View style={[styles.backdrop, { backgroundColor: backdrop }]}>
-      {!dark && (
-        <View style={[styles.band, { backgroundColor: colors.accent }]} />
-      )}
+    <View style={[styles.app, { backgroundColor: colors.background }]}>
       <View
         style={[
-          styles.app,
-          {
-            backgroundColor: colors.background,
-            width: appWidth,
-            marginVertical: gap,
-          },
-          !signedIn && styles.signIn,
+          styles.sidebar,
+          { width: sidebar, borderRightColor: colors.divider },
         ]}
       >
-        {signedIn ? (
-          <>
-            <View
-              style={[
-                styles.sidebar,
-                { width: sidebar, borderRightColor: colors.divider },
-              ]}
-            >
-              <ListHub activeListId={activeListId} />
-            </View>
-            <View style={styles.main}>{children}</View>
-          </>
-        ) : (
-          <View style={styles.main}>{children}</View>
-        )}
+        <ListHub activeListId={activeListId} />
       </View>
+      <View style={styles.main}>{children}</View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  app: { flex: 1, flexDirection: "row", overflow: "hidden" },
+  sidebar: { borderRightWidth: StyleSheet.hairlineWidth },
+  main: { flex: 1, minWidth: 0 },
   backdrop: { flex: 1, alignItems: "center" },
   band: { position: "absolute", top: 0, left: 0, right: 0, height: 127 },
-  app: {
+  // The sign-in page is a phone-sized card in the middle.
+  card: {
     flex: 1,
-    flexDirection: "row",
+    width: "100%",
+    maxWidth: 480,
+    marginVertical: 44,
     overflow: "hidden",
     borderRadius: 10,
     boxShadow: "0 6px 18px rgba(11, 20, 26, 0.12)",
   },
-  // The sign-in page is a phone-sized card in the middle.
-  signIn: { maxWidth: 480 },
-  sidebar: { borderRightWidth: StyleSheet.hairlineWidth },
-  main: { flex: 1 },
 });

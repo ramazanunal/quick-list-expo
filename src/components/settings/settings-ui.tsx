@@ -225,9 +225,12 @@ export function PrimaryButton({
   );
 }
 
+/** Keeps rows and forms readable in wide windows; phones never reach it. */
+const column = { alignSelf: "center", width: "100%", maxWidth: 720 } as const;
+
 export const settingsStyles = StyleSheet.create({
   /** Horizontal padding for forms inside a settings page. */
-  form: { paddingHorizontal: 16, paddingTop: 16 },
+  form: { ...column, paddingHorizontal: 16, paddingTop: 16 },
 });
 
 const styles = StyleSheet.create({
@@ -250,7 +253,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     marginLeft: 12,
   },
-  content: { paddingBottom: 32 },
+  content: { ...column, paddingBottom: 32 },
   row: {
     flexDirection: "row",
     alignItems: "center",

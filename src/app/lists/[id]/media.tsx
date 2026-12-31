@@ -1,6 +1,5 @@
 import { Image } from "expo-image";
 import { useLocalSearchParams } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { useMemo, useState } from "react";
 import {
   FlatList,
@@ -24,10 +23,16 @@ import { formatBytes, formatDuration } from "@/lib/attachments";
 import { useDateFormatter } from "@/lib/date-format";
 import { firstUrl, hostname } from "@/lib/links";
 import { useStrings } from "@/lib/i18n";
+import { deviceUri, openAttachment } from "@/lib/open-file";
+import { DownloadButton } from "@/components/chat/download-button";
+import { VideoThumbnailView } from "@/components/chat/video-thumbnail";
+import { Alert } from "@/lib/alert";
 
 type Tab = "media" | "audio" | "docs" | "links";
 
-const COLUMNS = 3;
+/** Three photos across on phones; more, about this wide, in big windows. */
+const MIN_COLUMNS = 3;
+const TILE_WIDTH = 200;
 const GAP = 2;
 
 /** An item with its attachment, for the media, audio and docs tabs. */
@@ -40,7 +45,11 @@ export default function ListMediaPage() {
   const colors = useWhatsAppColors();
   const t = useStrings();
   const formatDate = useDateFormatter();
-  const { width } = useWindowDimensions();
+  // The grid's own width: in wide web windows the lists take up the left side.
+  // Until it is measured, the window's width, which is right on phones.
+  const window = useWindowDimensions();
+  const [measured, setMeasured] = useState<number | null>(null);
+  const width = measured ?? window.width;
   const { items, loading } = useListItems(id);
   const [tab, setTab] = useState<Tab>("media");
   const [viewing, setViewing] = useState<Attachment | null>(null);
@@ -64,7 +73,9 @@ export default function ListMediaPage() {
     };
   }, [items]);
 
-  const tile = (width - GAP * (COLUMNS - 1)) / COLUMNS;
+  const columns = Math.max(MIN_COLUMNS, Math.floor(width / TILE_WIDTH));
+  // Rounded down so a row never ends up wider than the grid.
+  const tile = Math.max(0, Math.floor((width - GAP * (columns - 1)) / columns));
 
   const empty = (icon: IconName, text: string) =>
     loading ? undefined : (
@@ -96,9 +107,11 @@ export default function ListMediaPage() {
 
       {tab === "media" && (
         <FlatList
-          key="media"
+          // FlatList can't change its number of columns: start a new one.
+          key={`media-${columns}`}
+          onLayout={(event) => setMeasured(event.nativeEvent.layout.width)}
           data={media}
-          numColumns={COLUMNS}
+          numColumns={columns}
           keyExtractor={(item) => item.id}
           columnWrapperStyle={{ gap: GAP }}
           contentContainerStyle={{ gap: GAP, paddingBottom: 24 }}
@@ -118,6 +131,7 @@ export default function ListMediaPage() {
               >
                 {isVideo ? (
                   <>
+                    <VideoThumbnailView attachment={item.attachment} />
                     <Icon name="play" size={30} color="#FFFFFF" />
                     <View style={styles.videoMeta}>
                       <Icon name="video" size={14} color="#FFFFFF" />
@@ -130,7 +144,7 @@ export default function ListMediaPage() {
                   </>
                 ) : (
                   <Image
-                    source={item.attachment.url}
+                    source={deviceUri(item.attachment) ?? item.attachment.url}
                     style={StyleSheet.absoluteFill}
                     contentFit="cover"
                     transition={150}
@@ -180,31 +194,48 @@ export default function ListMediaPage() {
             const extension =
               item.attachment.name.split(".").pop()?.toUpperCase() ?? "";
             return (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t.media.open(item.attachment.name)}
-                onPress={() => WebBrowser.openBrowserAsync(item.attachment.url)}
-                style={({ pressed }) => [
-                  styles.row,
-                  { borderBottomColor: colors.divider },
-                  pressed && { backgroundColor: colors.pressed },
-                ]}
+              <View
+                style={[styles.docRow, { borderBottomColor: colors.divider }]}
               >
-                <View style={[styles.rowIcon, { backgroundColor: "#7F66FF" }]}>
-                  <Icon name="file" size={22} color="#FFFFFF" />
-                </View>
-                <View style={styles.grow}>
-                  <Text
-                    numberOfLines={2}
-                    style={[styles.title, { color: colors.headerText }]}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t.media.open(item.attachment.name)}
+                  onPress={() =>
+                    openAttachment(item.attachment).catch((error) => {
+                      console.warn("Couldn't open the file", error);
+                      Alert.alert(t.media.openFailed, t.common.tryAgain);
+                    })
+                  }
+                  style={({ pressed }) => [
+                    styles.row,
+                    styles.docOpen,
+                    pressed && { backgroundColor: colors.pressed },
+                  ]}
+                >
+                  <View
+                    style={[styles.rowIcon, { backgroundColor: "#7F66FF" }]}
                   >
-                    {item.attachment.name}
-                  </Text>
-                  <Text style={[styles.meta, { color: colors.subText }]}>
-                    {meta(item, formatBytes(item.attachment.size), extension)}
-                  </Text>
-                </View>
-              </Pressable>
+                    <Icon name="file" size={22} color="#FFFFFF" />
+                  </View>
+                  <View style={styles.grow}>
+                    <Text
+                      numberOfLines={2}
+                      style={[styles.title, { color: colors.headerText }]}
+                    >
+                      {item.attachment.name}
+                    </Text>
+                    <Text style={[styles.meta, { color: colors.subText }]}>
+                      {meta(item, formatBytes(item.attachment.size), extension)}
+                    </Text>
+                  </View>
+                </Pressable>
+                {/* Web only; beside the row's button, not inside it. */}
+                <DownloadButton
+                  attachment={item.attachment}
+                  color={colors.subText}
+                  style={styles.docDownload}
+                />
+              </View>
             );
           }}
         />
@@ -298,6 +329,13 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  docRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  docOpen: { flex: 1, borderBottomWidth: 0 },
+  docDownload: { marginRight: 12 },
   rowIcon: {
     width: 44,
     height: 44,

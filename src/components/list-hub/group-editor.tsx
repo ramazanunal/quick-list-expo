@@ -13,6 +13,7 @@ import { Icon } from "@/components/ui/icon";
 import { SheetModal } from "@/components/ui/sheet-modal";
 import { useIconBackground, useWhatsAppColors } from "@/constants/whatsapp";
 import { useLists } from "@/data/lists-store";
+import { groupLabel } from "@/lib/group-name";
 import { useStrings } from "@/lib/i18n";
 
 type GroupEditorProps = {
@@ -39,7 +40,7 @@ function GroupForm({ group, onClose, onSaved, onDelete }: GroupEditorProps) {
   const t = useStrings();
   const { lists, validateGroupName, saveGroup } = useLists();
 
-  const [name, setName] = useState(group ?? "");
+  const [name, setName] = useState(group ? groupLabel(group, t) : "");
   const [selected, setSelected] = useState<Set<string>>(
     () =>
       new Set(
@@ -61,8 +62,7 @@ function GroupForm({ group, onClose, onSaved, onDelete }: GroupEditorProps) {
   const save = () => {
     setTouched(true);
     if (error) return;
-    saveGroup(name, [...selected], group);
-    onSaved(name.trim());
+    onSaved(saveGroup(name, [...selected], group));
   };
 
   return (
@@ -130,14 +130,16 @@ function GroupForm({ group, onClose, onSaved, onDelete }: GroupEditorProps) {
                   { color: colors.subText },
                 ]}
               >
-                Lists in this group · {selected.size}
+                {t.home.listsInGroup} · {selected.size}
               </Text>
             </View>
           }
           renderItem={({ item }) => {
             const checked = selected.has(item.id);
             const otherGroup =
-              item.category && item.category !== group ? item.category : null;
+              item.category && item.category !== group
+                ? groupLabel(item.category, t)
+                : null;
 
             return (
               <Pressable
